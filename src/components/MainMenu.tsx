@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { hasSaveGame } from '../engine/persistence';
 import { DIFFICULTIES } from '../engine/types';
 import type { Difficulty } from '../engine/types';
-import { Icon } from '@iconify/react';
 import { audioController } from '../engine/audio';
+import { PixelCanvas } from './PixelCanvas';
 
 interface BeforeInstallPromptEvent extends Event {
     readonly platforms: readonly string[];
@@ -53,129 +53,184 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     };
 
     return (
-        <div
-            className="flex flex-col justify-center items-center h-full w-full text-center overflow-y-auto bg-cover bg-center p-5 text-shadow-sm"
-            style={{ backgroundImage: 'url(/scene_intro.png)', textShadow: '0 2px 4px black' }}
-        >
-            <div className="absolute inset-0 w-full h-full bg-black/60 z-0 pointer-events-none" />
+        <div className="relative flex flex-col justify-between items-center h-full w-full text-center overflow-y-auto bg-[#07070c] p-5 custom-scrollbar">
+            {/* Live animated pixel-art background */}
+            <PixelCanvas
+                mode="menu"
+                className="absolute inset-0 w-full h-full object-cover pixel-art pointer-events-none"
+            />
+            <div className="absolute inset-0 bg-[#07070c]/55 pointer-events-none" />
+            <div className="absolute inset-0 pixel-scanlines pointer-events-none" />
 
-            <div className="relative z-10 mb-2">
-                <h1
-                    className="text-[clamp(1.5rem,8vw,2.5rem)] text-white mb-0.5 tracking-[0.2em] font-main"
-                    style={{ textShadow: '0 0 10px rgba(255, 255, 255, 0.5)' }}
-                >
-                    NIGHTFALL
-                </h1>
-                <p className="text-gray-400 italic font-serif mb-4 text-xs">The Darkness Comes For All</p>
+            {/* Top spacer / badge */}
+            <div className="relative z-10 w-full flex justify-between items-center">
+                <span className="bg-[#141422] border-2 border-[#3a3d56] px-2 py-0.5 text-[10px] font-bold tracking-[0.15em] text-[#33d6a6]">
+                    SYS:READY
+                </span>
+                <span className="bg-[#141422] border-2 border-[#3a3d56] px-2 py-0.5 text-[10px] font-bold tracking-[0.15em] text-[#ffd94a]">
+                    16-COL
+                </span>
+            </div>
+
+            {/* Center title + menu panel */}
+            <div className="relative z-10 flex flex-col items-center w-full max-w-[300px] my-auto py-4">
+                <div className="pixel-panel-dark px-5 py-3 mb-4 w-full border-[#5a607a]">
+                    <div className="flex items-center justify-center gap-2 mb-1">
+                        <span className="inline-block w-2 h-2 bg-[#ffd94a]" aria-hidden="true" />
+                        <span className="inline-block w-2 h-2 bg-[#f48c25]" aria-hidden="true" />
+                        <span className="inline-block w-2 h-2 bg-[#cc33aa]" aria-hidden="true" />
+                    </div>
+                    <h1 className="text-[clamp(1.7rem,8vw,2.35rem)] font-bold text-[#e8eef5] tracking-[0.22em] leading-none pixel-text-shadow m-0">
+                        NIGHTFALL
+                    </h1>
+                    <p className="text-[#ffd94a] text-[10px] font-bold uppercase tracking-[0.24em] mt-2 m-0">
+                        The Last Bastion
+                    </p>
+                </div>
 
                 {installPrompt && (
                     <button
                         type="button"
                         onClick={handleInstall}
-                        className="mt-2 bg-transparent border border-primary text-primary py-1 px-3 rounded-full cursor-pointer text-[0.65rem] font-bold flex items-center gap-1 mx-auto hover:bg-primary hover:text-black transition-colors"
+                        className="pixel-btn mb-3 py-1.5 px-3 text-[10px] bg-[#141422] border-[#33d6a6] text-[#33d6a6] flex items-center gap-2 hover:bg-[#1e6b4f] hover:text-[#e8eef5]"
                     >
-                        <Icon icon="game-icons:download" /> INSTALL APP
-                    </button>
-                )}
-            </div>
-
-            <div className="relative z-20 flex flex-col space-y-3 w-full max-w-[280px] items-center">
-                {canContinue && (
-                    <button
-                        type="button"
-                        className="bg-[#1a1a1a] border border-[#444] text-[#ccc] py-3 px-4 text-xs uppercase cursor-pointer transition-all duration-200 flex items-center justify-center gap-3 w-full hover:bg-[#333] hover:border-[#666] hover:text-white hover:translate-x-1"
-                        onClick={() => {
-                            audioController.playClick();
-                            onContinue();
-                        }}
-                    >
-                        <span>
-                            <Icon icon="game-icons:play-button" />
-                        </span>{' '}
-                        CONTINUE
+                        <svg width="12" height="12" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+                            <rect x="3" y="1" width="2" height="4" fill="currentColor" />
+                            <rect x="2" y="4" width="4" height="1" fill="currentColor" />
+                            <rect x="3" y="5" width="2" height="1" fill="currentColor" />
+                            <rect x="1" y="6" width="6" height="1" fill="currentColor" />
+                        </svg>
+                        INSTALL APP
                     </button>
                 )}
 
-                <div className="w-full bg-black/50 p-2 rounded-lg border border-[#333]">
-                    <div className="text-gray-500 text-[0.65rem] mb-1.5 uppercase tracking-wider">Difficulty Level</div>
-                    <div className="flex gap-1.5">
-                        {DIFFICULTIES.map(diff => (
-                            <button
-                                key={diff}
-                                type="button"
-                                className={`flex-1 py-1.5 px-0.5 text-[0.55rem] border cursor-pointer transition-colors ${
-                                    selectedDiff === diff
-                                        ? 'bg-primary text-black border-primary font-bold'
-                                        : 'bg-[#222] text-[#888] border-[#444] hover:bg-[#333]'
-                                }`}
-                                onClick={() => setSelectedDiff(diff)}
-                            >
-                                {diff}
-                            </button>
-                        ))}
+                <div className="flex flex-col gap-2.5 w-full">
+                    {canContinue && (
+                        <button
+                            type="button"
+                            className="pixel-btn py-2.5 px-4 text-xs bg-[#232338] border-[#33d6a6] text-[#33d6a6] hover:bg-[#3a3d56] hover:text-[#e8eef5] flex items-center justify-center gap-2.5 w-full"
+                            onClick={() => {
+                                audioController.playClick();
+                                onContinue();
+                            }}
+                        >
+                            <svg width="10" height="10" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+                                <rect x="1" y="1" width="2" height="6" fill="currentColor" />
+                                <rect x="3" y="2" width="2" height="4" fill="currentColor" />
+                                <rect x="5" y="3" width="2" height="2" fill="currentColor" />
+                            </svg>
+                            CONTINUE
+                        </button>
+                    )}
+
+                    <div className="pixel-panel p-2.5 w-full">
+                        <div className="text-[#8b9bb4] text-[10px] font-bold mb-2 uppercase tracking-[0.18em]">
+                            Difficulty
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                            {DIFFICULTIES.map(diff => {
+                                const isSelected = selectedDiff === diff;
+                                return (
+                                    <button
+                                        key={diff}
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        className={`py-1.5 px-1 text-[10px] font-bold uppercase tracking-wider border-2 rounded-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffd94a] ${
+                                            isSelected
+                                                ? 'bg-[#33d6a6] text-[#07070c] border-[#e8eef5]'
+                                                : 'bg-[#141422] text-[#8b9bb4] border-[#3a3d56] hover:bg-[#3a3d56] hover:text-[#e8eef5]'
+                                        }`}
+                                        onClick={() => {
+                                            audioController.playClick();
+                                            setSelectedDiff(diff);
+                                        }}
+                                    >
+                                        {diff}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
-
-                <button
-                    type="button"
-                    className="bg-[#1a332a] border border-[#2d5a45] text-[#4cd964] py-3 px-4 text-xs uppercase cursor-pointer transition-all duration-200 flex items-center justify-center gap-3 w-full hover:bg-[#2d5a45] hover:text-white hover:translate-x-1 font-bold"
-                    onClick={() => {
-                        audioController.playClick();
-                        onNewGame(selectedDiff);
-                    }}
-                >
-                    <span>
-                        <Icon icon="game-icons:rocket" />
-                    </span>{' '}
-                    NEW GAME
-                </button>
-
-                <div className="grid grid-cols-2 gap-2 w-full">
-                    <button
-                        type="button"
-                        className="bg-[#1a1a1a] border border-[#444] text-[#ccc] py-2 px-2 text-[0.65rem] uppercase cursor-pointer transition-all duration-200 flex items-center justify-center gap-2 hover:bg-[#333] hover:border-[#666] hover:text-white hover:translate-x-1"
-                        onClick={() => {
-                            audioController.playClick();
-                            onOpenInfo();
-                        }}
-                    >
-                        <span>
-                            <Icon icon="game-icons:info" />
-                        </span>{' '}
-                        ARCHIVES
-                    </button>
 
                     <button
                         type="button"
-                        className="bg-[#1a1a1a] border border-[#444] text-[#ccc] py-2 px-2 text-[0.65rem] uppercase cursor-pointer transition-all duration-200 flex items-center justify-center gap-2 hover:bg-[#333] hover:border-[#666] hover:text-white hover:translate-x-1"
+                        className="pixel-btn py-3 px-4 text-xs bg-[#1e6b4f] border-[#33d6a6] text-[#e8eef5] hover:bg-[#33d6a6] hover:text-[#07070c] flex items-center justify-center gap-2.5 w-full"
                         onClick={() => {
                             audioController.playClick();
-                            onOpenScores();
+                            onNewGame(selectedDiff);
                         }}
                     >
-                        <span>
-                            <Icon icon="game-icons:trophy" />
-                        </span>{' '}
-                        SCORES
+                        <svg width="12" height="12" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+                            <rect x="3" y="0" width="2" height="2" fill="currentColor" />
+                            <rect x="2" y="2" width="4" height="3" fill="currentColor" />
+                            <rect x="1" y="5" width="2" height="2" fill="currentColor" />
+                            <rect x="5" y="5" width="2" height="2" fill="currentColor" />
+                            <rect x="3" y="5" width="2" height="2" fill="#ffd94a" />
+                        </svg>
+                        NEW GAME
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2 w-full">
+                        <button
+                            type="button"
+                            className="pixel-btn py-2 px-2 text-[10px] bg-[#232338] border-[#5a607a] text-[#e8eef5] hover:bg-[#3a3d56] hover:border-[#8b9bb4] flex items-center justify-center gap-2"
+                            onClick={() => {
+                                audioController.playClick();
+                                onOpenInfo();
+                            }}
+                        >
+                            <svg width="10" height="10" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+                                <rect x="1" y="1" width="6" height="6" fill="currentColor" />
+                                <rect x="3" y="2" width="2" height="1" fill="#07070c" />
+                                <rect x="3" y="4" width="2" height="2" fill="#07070c" />
+                            </svg>
+                            ARCHIVES
+                        </button>
+
+                        <button
+                            type="button"
+                            className="pixel-btn py-2 px-2 text-[10px] bg-[#232338] border-[#5a607a] text-[#ffd94a] hover:bg-[#3a3d56] hover:border-[#ffd94a] flex items-center justify-center gap-2"
+                            onClick={() => {
+                                audioController.playClick();
+                                onOpenScores();
+                            }}
+                        >
+                            <svg width="10" height="10" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+                                <rect x="2" y="1" width="4" height="3" fill="currentColor" />
+                                <rect x="1" y="1" width="1" height="2" fill="currentColor" />
+                                <rect x="6" y="1" width="1" height="2" fill="currentColor" />
+                                <rect x="3" y="4" width="2" height="2" fill="currentColor" />
+                                <rect x="2" y="6" width="4" height="1" fill="currentColor" />
+                            </svg>
+                            SCORES
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="pixel-btn py-2 px-2 text-[10px] bg-[#232338] border-[#5a607a] text-[#8b9bb4] hover:bg-[#3a3d56] hover:text-[#e8eef5] flex items-center justify-center gap-2 w-full"
+                        onClick={() => {
+                            audioController.playClick();
+                            onOpenSettings();
+                        }}
+                    >
+                        <svg width="10" height="10" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+                            <rect x="3" y="0" width="2" height="8" fill="currentColor" />
+                            <rect x="0" y="3" width="8" height="2" fill="currentColor" />
+                            <rect x="1" y="1" width="6" height="6" fill="currentColor" />
+                            <rect x="3" y="3" width="2" height="2" fill="#232338" />
+                        </svg>
+                        SETTINGS
                     </button>
                 </div>
-
-                <button
-                    type="button"
-                    className="bg-[#1a1a1a] border border-[#444] text-[#ccc] py-2 px-2 text-[0.65rem] uppercase cursor-pointer transition-all duration-200 flex items-center justify-center gap-2 w-full hover:bg-[#333] hover:border-[#666] hover:text-white hover:translate-x-1"
-                    onClick={() => {
-                        audioController.playClick();
-                        onOpenSettings();
-                    }}
-                >
-                    <span>
-                        <Icon icon="game-icons:gears" />
-                    </span>{' '}
-                    SETTINGS
-                </button>
             </div>
 
-            <div className="absolute bottom-2 right-2 text-[#444] text-[0.6rem]">v0.5 Alpha</div>
+            {/* Footer badge */}
+            <div className="relative z-10 w-full flex justify-end">
+                <span className="bg-[#141422] border-2 border-[#3a3d56] px-2 py-0.5 text-[10px] font-bold tracking-[0.14em] text-[#8b9bb4]">
+                    v1.0 WASM
+                </span>
+            </div>
         </div>
     );
 };

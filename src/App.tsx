@@ -12,6 +12,19 @@ import type { AllocationPolicy, DefenseStance, Difficulty, GameState, TechId } f
 import { processTurn, startResearch, banishDemons, igniteCore, normalizeAllocation } from './engine/engine';
 import { audioController } from './engine/audio';
 import { saveGame, loadGame, clearSave } from './engine/persistence';
+import {
+    initWasm,
+    isWasmSimSynced,
+    resetWasmSimSync,
+    syncStateToWasm,
+    wasmBanish,
+    wasmIgnite,
+    wasmInitGame,
+    wasmProcessTurn,
+    wasmSetAllocation,
+    wasmSetStance,
+    wasmStartResearch,
+} from './engine/wasmBridge';
 
 type Screen = 'MENU' | 'GAME' | 'INFO' | 'GAMEOVER' | 'VICTORY' | 'SETTINGS' | 'SCORES';
 
@@ -19,6 +32,7 @@ function App() {
     const [screen, setScreen] = useState<Screen>('MENU');
     const [gameState, setGameState] = useState<GameState>(() => createInitialState('VETERAN'));
     const [isShaking, setIsShaking] = useState(false);
+    const [wasmReady, setWasmReady] = useState(false);
 
     const timeoutsRef = useRef<number[]>([]);
 
@@ -38,22 +52,35 @@ function App() {
     }, []);
 
     useEffect(() => {
-        return () => clearPendingTimeouts();
+        let cancelled = false;
+        initWasm().then(ready => {
+            if (!cancelled && ready) {
+                setWasmReady(true);
+            }
+        });
+        return () => {
+            cancelled = true;
+            clearPendingTimeouts();
+        };
     }, [clearPendingTimeouts]);
 
     const handleNewGame = useCallback((difficulty: Difficulty) => {
         clearPendingTimeouts();
-        const startState = createInitialState(difficulty);
+        const wasmState = wasmReady ? wasmInitGame(difficulty) : null;
+        const startState = wasmState ?? createInitialState(difficulty);
         setGameState(startState);
         saveGame(startState);
         setScreen('GAME');
         audioController.playStart();
-    }, [clearPendingTimeouts]);
+    }, [clearPendingTimeouts, wasmReady]);
 
     const handleContinue = useCallback(() => {
         clearPendingTimeouts();
         const saved = loadGame();
         if (saved) {
+            if (!syncStateToWasm(saved)) {
+                resetWasmSimSync();
+            }
             setGameState(saved);
             setScreen('GAME');
             audioController.playStart();
@@ -65,7 +92,8 @@ function App() {
 
     const handleResearch = useCallback((techId: TechId) => {
         setGameState(prev => {
-            const next = startResearch(prev, techId);
+            const next = (isWasmSimSynced() ? wasmStartResearch(prev, techId) : null)
+                ?? startResearch(prev, techId);
             if (next !== prev) saveGame(next);
             return next;
         });
@@ -73,7 +101,8 @@ function App() {
 
     const handleBanish = useCallback(() => {
         setGameState(prev => {
-            const next = banishDemons(prev);
+            const next = (isWasmSimSynced() ? wasmBanish(prev) : null)
+                ?? banishDemons(prev);
             if (next !== prev) saveGame(next);
             return next;
         });
@@ -82,7 +111,8 @@ function App() {
 
     const handleIgnite = useCallback(() => {
         setGameState(prev => {
-            const next = igniteCore(prev);
+            const next = (isWasmSimSynced() ? wasmIgnite(prev) : null)
+                ?? igniteCore(prev);
             if (next !== prev) saveGame(next);
             return next;
         });
@@ -93,7 +123,8 @@ function App() {
     const handleTurn = useCallback(() => {
         audioController.playTurnEnd();
         setGameState(prev => {
-            const next = processTurn(prev, undefined, prev.stance);
+            const next = (isWasmSimSynced() ? wasmProcessTurn(prev) : null)
+                ?? processTurn(prev, undefined, prev.stance);
 
             if (next.victory) {
                 audioController.playStart();
@@ -120,11 +151,17 @@ function App() {
 
     const handleAllocate = useCallback((newPolicy: AllocationPolicy) => {
         const normalized = normalizeAllocation(newPolicy);
-        setGameState(prev => ({ ...prev, allocation: normalized }));
+        setGameState(prev => {
+            const wasmNext = isWasmSimSynced() ? wasmSetAllocation(prev, normalized) : null;
+            return wasmNext ?? { ...prev, allocation: normalized };
+        });
     }, []);
 
     const handleStance = useCallback((stance: DefenseStance) => {
-        setGameState(prev => ({ ...prev, stance }));
+        setGameState(prev => {
+            const wasmNext = isWasmSimSynced() ? wasmSetStance(prev, stance) : null;
+            return wasmNext ?? { ...prev, stance };
+        });
     }, []);
 
     const handleReturnToMenu = useCallback(() => {
@@ -153,52 +190,55 @@ function App() {
     }, [screen]);
 
     return (
-        <div
-            className={`flex flex-col h-full w-full bg-bg relative overflow-hidden md:max-w-[480px] md:mx-auto md:shadow-[0_0_40px_rgba(0,0,0,0.8)] md:border-x md:border-[#222] ${isShaking ? 'shake' : ''}`}
-        >
-            {screen === 'MENU' && (
-                <MainMenu
-                    onNewGame={handleNewGame}
-                    onContinue={handleContinue}
-                    onOpenInfo={() => setScreen('INFO')}
-                    onOpenSettings={() => setScreen('SETTINGS')}
-                    onOpenScores={() => setScreen('SCORES')}
-                />
-            )}
+        <div className="flex h-full w-full justify-center bg-[#07070c]">
+            <div
+                data-wasm-ready={wasmReady ? 'true' : 'false'}
+                className={`flex flex-col h-full w-full bg-[#07070c] relative overflow-hidden md:max-w-[540px] md:border-x-2 md:border-[#3a3d56] md:shadow-[0_0_0_2px_#141422,0_0_0_4px_#07070c] ${isShaking ? 'shake' : ''}`}
+            >
+                {screen === 'MENU' && (
+                    <MainMenu
+                        onNewGame={handleNewGame}
+                        onContinue={handleContinue}
+                        onOpenInfo={() => setScreen('INFO')}
+                        onOpenSettings={() => setScreen('SETTINGS')}
+                        onOpenScores={() => setScreen('SCORES')}
+                    />
+                )}
 
-            {screen === 'INFO' && <InfoScreen onBack={() => setScreen('MENU')} />}
+                {screen === 'INFO' && <InfoScreen onBack={() => setScreen('MENU')} />}
 
-            {screen === 'SETTINGS' && <SettingsScreen onBack={() => setScreen('MENU')} />}
+                {screen === 'SETTINGS' && <SettingsScreen onBack={() => setScreen('MENU')} />}
 
-            {screen === 'SCORES' && <ScoresScreen onBack={() => setScreen('MENU')} />}
+                {screen === 'SCORES' && <ScoresScreen onBack={() => setScreen('MENU')} />}
 
-            {screen === 'GAMEOVER' && (
-                <GameOverScreen
-                    daysSurvived={gameState.turn}
-                    reason={gameState.wallHealth <= 0 ? 'The Walls Have Fallen' : 'The Last Soul Has Faded'}
-                    onRestart={handleReturnToMenu}
-                />
-            )}
+                {screen === 'GAMEOVER' && (
+                    <GameOverScreen
+                        daysSurvived={gameState.turn}
+                        reason={gameState.wallHealth <= 0 ? 'The Walls Have Fallen' : 'The Last Soul Has Faded'}
+                        onRestart={handleReturnToMenu}
+                    />
+                )}
 
-            {screen === 'VICTORY' && (
-                <VictoryScreen
-                    daysSurvived={gameState.turn}
-                    onRestart={handleReturnToMenu}
-                />
-            )}
+                {screen === 'VICTORY' && (
+                    <VictoryScreen
+                        daysSurvived={gameState.turn}
+                        onRestart={handleReturnToMenu}
+                    />
+                )}
 
-            {screen === 'GAME' && (
-                <Dashboard
-                    state={gameState}
-                    onAllocate={handleAllocate}
-                    onNextTurn={handleTurn}
-                    onSetStance={handleStance}
-                    onResearch={handleResearch}
-                    onIgnite={handleIgnite}
-                    onBanish={handleBanish}
-                    onMenu={handleReturnToMenu}
-                />
-            )}
+                {screen === 'GAME' && (
+                    <Dashboard
+                        state={gameState}
+                        onAllocate={handleAllocate}
+                        onNextTurn={handleTurn}
+                        onSetStance={handleStance}
+                        onResearch={handleResearch}
+                        onIgnite={handleIgnite}
+                        onBanish={handleBanish}
+                        onMenu={handleReturnToMenu}
+                    />
+                )}
+            </div>
         </div>
     );
 }

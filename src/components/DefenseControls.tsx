@@ -1,5 +1,6 @@
 import React from 'react';
 import type { DefenseStance, Hero } from '../engine/types';
+import { HERO_XP_PER_LEVEL_MULTIPLIER } from '../engine/constants';
 import { Icon } from '@iconify/react';
 
 interface DefenseControlsProps {
@@ -8,39 +9,99 @@ interface DefenseControlsProps {
     onSetStance: (stance: DefenseStance) => void;
 }
 
+const XP_SEGMENTS = 10;
+
+interface StanceOption {
+    stance: DefenseStance;
+    label: string;
+    title: string;
+    icon: string;
+    activeBg: string;
+    activeBorder: string;
+    activeText: string;
+}
+
+const STANCES: readonly StanceOption[] = [
+    {
+        stance: 'STANDARD',
+        label: 'DEFEND',
+        title: 'Standard Defense',
+        icon: 'game-icons:shield',
+        activeBg: 'bg-[#1e6b4f]',
+        activeBorder: 'border-[#33d6a6]',
+        activeText: 'text-[#e8eef5]',
+    },
+    {
+        stance: 'MAN_THE_WALLS',
+        label: 'FORTIFY',
+        title: 'Man the Walls (+Def, -Repair)',
+        icon: 'game-icons:tower-flag',
+        activeBg: 'bg-[#232338]',
+        activeBorder: 'border-[#ffd94a]',
+        activeText: 'text-[#ffd94a]',
+    },
+    {
+        stance: 'SALLY_FORTH',
+        label: 'SALLY',
+        title: 'Sally Forth (2x Dmg, Risk Deaths)',
+        icon: 'game-icons:crossed-swords',
+        activeBg: 'bg-[#7a131c]',
+        activeBorder: 'border-[#e03c28]',
+        activeText: 'text-[#e8eef5]',
+    },
+];
+
 export const DefenseControls: React.FC<DefenseControlsProps> = ({ currentStance, hero, onSetStance }) => {
+    const xpTarget = Math.max(1, hero.level * HERO_XP_PER_LEVEL_MULTIPLIER);
+    const xpRatio = Math.max(0, Math.min(1, hero.xp / xpTarget));
+    const filledSegments = Math.round(xpRatio * XP_SEGMENTS);
+    const isReady = hero.status === 'READY';
+
     return (
-        <div className="flex flex-col gap-1.5 p-2 bg-[#111116] border border-[#333] mt-2">
-            <div className="flex gap-1">
-                <button
-                    className={`flex-1 bg-[#151515] text-[#666] border border-[#333] py-1 px-2 cursor-pointer text-[0.65rem] transition-all uppercase font-bold hover:bg-[#222] hover:text-white hover:border-[#555] flex items-center justify-center gap-1 ${currentStance === 'STANDARD' ? 'bg-primary/10 text-primary border-primary shadow-[0_0_8px_rgba(0,204,255,0.2)] border-b-primary' : ''}`}
-                    onClick={() => onSetStance('STANDARD')}
-                    title="Standard Defense"
-                >
-                    <Icon icon="game-icons:shield" className="text-base" /> DEFEND
-                </button>
-                <button
-                    className={`flex-1 bg-[#151515] text-[#666] border border-[#333] py-1 px-2 cursor-pointer text-[0.65rem] transition-all uppercase font-bold hover:bg-[#222] hover:text-white hover:border-[#555] flex items-center justify-center gap-1 ${currentStance === 'MAN_THE_WALLS' ? 'bg-primary/10 text-primary border-primary shadow-[0_0_8px_rgba(0,204,255,0.2)] border-b-primary' : ''}`}
-                    onClick={() => onSetStance('MAN_THE_WALLS')}
-                    title="Man the Walls (+Def, -Repair)"
-                >
-                    <Icon icon="game-icons:tower-flag" className="text-base" /> FORTIFY
-                </button>
-                <button
-                    className={`flex-1 bg-[#151515] text-[#666] border border-[#333] py-1 px-2 cursor-pointer text-[0.65rem] transition-all uppercase font-bold hover:bg-[#222] hover:text-white hover:border-[#555] flex items-center justify-center gap-1 ${currentStance === 'SALLY_FORTH' ? 'bg-danger/10 text-danger border-danger shadow-[0_0_8px_rgba(255,51,51,0.2)] border-b-danger' : ''}`}
-                    onClick={() => onSetStance('SALLY_FORTH')}
-                    title="Sally Forth (2x Dmg, Risk Deaths)"
-                >
-                    <Icon icon="game-icons:crossed-swords" className="text-base" /> ATTACK
-                </button>
+        <div className="flex flex-col gap-1.5 p-2 bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c]">
+            <div className="flex gap-1.5">
+                {STANCES.map(({ stance, label, title, icon, activeBg, activeBorder, activeText }) => {
+                    const active = currentStance === stance;
+                    return (
+                        <button
+                            key={stance}
+                            type="button"
+                            onClick={() => onSetStance(stance)}
+                            title={title}
+                            className={`flex-1 py-1.5 px-1.5 border-2 rounded-none cursor-pointer font-mono text-[0.65rem] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-colors ${
+                                active
+                                    ? `${activeBg} ${activeBorder} ${activeText} shadow-[2px_2px_0_#07070c]`
+                                    : 'bg-[#07070c] border-[#3a3d56] text-[#8b9bb4] hover:border-[#5a607a] hover:text-[#e8eef5]'
+                            }`}
+                        >
+                            <Icon icon={icon} className="text-sm shrink-0" />
+                            <span>{label}</span>
+                        </button>
+                    );
+                })}
             </div>
 
-            <div className="flex items-center gap-2 bg-[rgba(255,204,0,0.05)] border-l-2 border-warning p-1.5 text-[0.7rem]">
-                <span className="font-bold text-warning">Lvl {hero.level}</span>
-                <span className="text-white">Commander</span>
-                <div className="flex-1 h-1 bg-[#222] overflow-hidden">
-                    <div className="h-full bg-warning shadow-[0_0_5px_var(--color-warning)]" style={{ width: `${(hero.xp / (hero.level * 100)) * 100}%` }}></div>
+            <div className="flex items-center gap-2 bg-[#07070c] border-2 border-[#232338] px-2 py-1.5 font-mono text-[0.65rem]">
+                <div className="px-1.5 py-0.5 bg-[#ffd94a] text-[#07070c] font-bold uppercase shrink-0 leading-none">
+                    LVL {hero.level}
                 </div>
+                <span className="text-[#e8eef5] font-bold uppercase tracking-wider shrink-0">CMDR</span>
+
+                <div
+                    className="flex-1 flex gap-[2px] h-2 bg-[#141422] p-[1px] border border-[#3a3d56]"
+                    title={`XP: ${Math.floor(hero.xp)} / ${xpTarget}`}
+                >
+                    {Array.from({ length: XP_SEGMENTS }, (_, idx) => (
+                        <div
+                            key={idx}
+                            className={`flex-1 h-full ${idx < filledSegments ? 'bg-[#ffd94a]' : 'bg-[#232338]'}`}
+                        />
+                    ))}
+                </div>
+
+                <span className={`font-bold uppercase shrink-0 ${isReady ? 'text-[#33d6a6]' : 'text-[#f48c25]'}`}>
+                    {isReady ? `MIGHT +${hero.might}` : `WAIT ${hero.cooldown}D`}
+                </span>
             </div>
         </div>
     );

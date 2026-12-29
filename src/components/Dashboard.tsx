@@ -20,42 +20,79 @@ interface DashboardProps {
     onMenu: () => void;
 }
 
-const NavButton: React.FC<{ active: boolean; onClick: () => void; icon: string; label: string }> = ({ active, onClick, icon, label }) => (
+const HULL_SEGMENTS = 20;
+
+const NavButton: React.FC<{ active: boolean; onClick: () => void; icon: string; label: string }> = ({
+    active,
+    onClick,
+    icon,
+    label,
+}) => (
     <button
-        className={`flex-1 bg-transparent border-none py-2 px-1 cursor-pointer font-bold uppercase text-[0.7rem] tracking-wider transition-all whitespace-nowrap flex justify-center items-center ${active ? 'bg-white/5 text-primary border-b-2 border-primary [text-shadow:0_0_8px_var(--color-primary)]' : 'text-[#666] hover:text-[#888]'}`}
+        type="button"
         onClick={onClick}
+        className={`flex-1 py-1.5 px-1 cursor-pointer font-mono font-bold uppercase text-[0.65rem] tracking-wider whitespace-nowrap flex justify-center items-center gap-1 rounded-none border-2 transition-colors ${
+            active
+                ? 'bg-[#232338] text-[#33d6a6] border-[#33d6a6] shadow-[2px_2px_0_#07070c]'
+                : 'bg-[#141422] text-[#8b9bb4] border-[#3a3d56] hover:text-[#e8eef5] hover:border-[#5a607a]'
+        }`}
     >
-        <Icon icon={icon} className="mr-2 align-middle text-lg" />
-        {label}
+        <Icon icon={icon} className="text-sm shrink-0" />
+        <span>{label}</span>
     </button>
 );
-export const Dashboard: React.FC<DashboardProps> = ({ state, onAllocate, onNextTurn, onSetStance, onResearch, onIgnite, onBanish, onMenu }) => {
+
+export const Dashboard: React.FC<DashboardProps> = ({
+    state,
+    onAllocate,
+    onNextTurn,
+    onSetStance,
+    onResearch,
+    onIgnite,
+    onBanish,
+    onMenu,
+}) => {
     const [activeTab, setActiveTab] = useState<'GAME' | 'MAP' | 'LOG' | 'TECH'>('GAME');
 
+    const hullRatio = state.maxWallHealth > 0 ? Math.max(0, Math.min(1, state.wallHealth / state.maxWallHealth)) : 0;
+    const filledHullSegments = Math.round(hullRatio * HULL_SEGMENTS);
+    const hullColor = hullRatio < 0.35 ? 'bg-[#e03c28]' : hullRatio < 0.65 ? 'bg-[#ffd94a]' : 'bg-[#33d6a6]';
+
     return (
-        <div className="flex flex-col gap-2.5 flex-1 p-2.5 bg-[radial-gradient(circle_at_center,_#1a1a20_0%,_#000_100%)] min-h-0">
-            <header className="flex justify-between bg-panel/90 text-[0.8rem] border-y border-[#333] shrink-0 items-center h-8 px-2">
-                <div className="flex items-center gap-3">
-                    <div className="font-bold">SOL {state.turn}</div>
-                    <div className="w-px h-3 bg-[#333]"></div>
-                    <div className="text-success flex items-center gap-1.5">
-                        <Icon icon="game-icons:electric" /> {Math.floor(state.resources.food)}
+        <div className="flex flex-col gap-2 flex-1 p-2 bg-[#07070c] min-h-0 font-mono">
+            {/* Pixel Top Resource Header */}
+            <header className="flex justify-between items-center bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c] shrink-0 h-9 px-2 text-[0.72rem]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="font-bold text-[#ffd94a] tracking-wider whitespace-nowrap">
+                        SOL {state.turn}
                     </div>
-                    <div className="text-secondary flex items-center gap-1.5">
-                        <Icon icon="game-icons:crystal-shrine" /> {Math.floor(state.resources.shards)}
+                    <div className="w-[2px] h-4 bg-[#3a3d56]" />
+                    <div className="text-[#33d6a6] font-bold flex items-center gap-1 tabular-nums">
+                        <Icon icon="game-icons:wheat" className="text-sm" />
+                        <span>{Math.floor(state.resources.food)}</span>
                     </div>
-                    <div className="text-[#aaa] flex items-center gap-1.5">
-                        <Icon icon="game-icons:person" /> {Math.floor(state.population.total)}
+                    <div className="text-[#cc33aa] font-bold flex items-center gap-1 tabular-nums">
+                        <Icon icon="game-icons:crystal-shrine" className="text-sm" />
+                        <span>{Math.floor(state.resources.shards)}</span>
+                    </div>
+                    <div className="text-[#e8eef5] font-bold flex items-center gap-1 tabular-nums">
+                        <Icon icon="game-icons:person" className="text-sm" />
+                        <span>{Math.floor(state.population.total)}</span>
                     </div>
                 </div>
-                <div className="flex gap-2">
-                    <button onClick={onMenu} className="bg-[#333] px-2 py-0.5 text-[0.65rem] text-primary border border-primary font-bold uppercase cursor-pointer hover:bg-primary hover:text-black transition-colors shadow-[0_0_5px_rgba(0,204,255,0.3)]">
-                        <Icon icon="game-icons:exit-door" className="align-middle" />
-                    </button>
-                </div>
+
+                <button
+                    type="button"
+                    onClick={onMenu}
+                    aria-label="Return to main menu"
+                    className="bg-[#232338] px-2 py-0.5 text-[0.65rem] text-[#e8eef5] border-2 border-[#5a607a] rounded-none font-bold uppercase cursor-pointer hover:bg-[#33d6a6] hover:text-[#07070c] hover:border-[#e8eef5] shadow-[2px_2px_0_#07070c]"
+                >
+                    <Icon icon="game-icons:exit-door" className="text-sm align-middle" />
+                </button>
             </header>
 
-            <nav className="flex gap-0.5 mb-0.5 bg-black/50 p-0.5 border border-[#333] shrink-0">
+            {/* Pixel Tab Nav */}
+            <nav className="flex gap-1.5 shrink-0">
                 <NavButton
                     active={activeTab === 'GAME'}
                     onClick={() => setActiveTab('GAME')}
@@ -84,41 +121,50 @@ export const Dashboard: React.FC<DashboardProps> = ({ state, onAllocate, onNextT
 
             <div className="flex-1 flex flex-col overflow-hidden min-h-0">
                 {activeTab === 'GAME' && (
-                    <div className="overflow-y-auto pb-5 scrollbar-hidden">
+                    <div className="overflow-y-auto pb-4 flex flex-col gap-2 custom-scrollbar">
                         <VisualFortress state={state} />
 
-                        <div className="relative z-10 p-1.5 bg-black/80 border-t border-[#333] backdrop-blur-sm">
-                            <div className="mb-1 text-[0.7rem] text-white z-10 font-mono">
-                                HULL INTEGRITY: {Math.floor(state.wallHealth)} / {state.maxWallHealth}
-                                <div className="w-full h-1.5 bg-[#222] overflow-hidden mt-0.5 border border-[#444]">
-                                    <div
-                                        className="h-full bg-primary transition-[width] duration-300 shadow-[0_0_5px_var(--color-primary)]"
-                                        style={{ width: `${(state.wallHealth / state.maxWallHealth) * 100}%` }}
-                                    ></div>
+                        {/* Hull Integrity & Turn Action Panel */}
+                        <div className="p-2 bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c]">
+                            <div className="mb-2">
+                                <div className="flex justify-between items-center text-[0.65rem] font-bold uppercase mb-1">
+                                    <span className="text-[#8b9bb4]">HULL INTEGRITY</span>
+                                    <span className="text-[#e8eef5] tabular-nums">
+                                        {Math.floor(state.wallHealth)} / {state.maxWallHealth}
+                                    </span>
+                                </div>
+                                <div className="flex gap-[2px] h-2.5 bg-[#07070c] p-[2px] border-2 border-[#3a3d56]">
+                                    {Array.from({ length: HULL_SEGMENTS }, (_, idx) => (
+                                        <div
+                                            key={idx}
+                                            className={`flex-1 h-full ${idx < filledHullSegments ? hullColor : 'bg-[#232338]'}`}
+                                        />
+                                    ))}
                                 </div>
                             </div>
-                            <div className="text-xs text-danger flex items-center justify-between mt-1 pt-1 border-t border-[#222]">
-                                {/* Left: Action */}
+
+                            <div className="flex items-center justify-between gap-2 pt-1.5 border-t-2 border-[#232338]">
                                 <button
-                                    className="w-auto px-4 py-2 bg-primary text-black border-none text-[0.85rem] font-bold cursor-pointer uppercase transition-all tracking-[1px] m-0 shrink-0 shadow-[0_0_10px_rgba(0,204,255,0.3)] hover:bg-[#33d6ff] hover:shadow-[0_0_15px_rgba(0,204,255,0.5)] hover:-translate-y-px disabled:bg-[#333] disabled:text-[#666] disabled:cursor-not-allowed disabled:shadow-none"
+                                    type="button"
                                     onClick={onNextTurn}
                                     disabled={state.gameOver}
+                                    className="px-4 py-2.5 bg-[#33d6a6] text-[#07070c] border-2 border-[#e8eef5] rounded-none text-[0.8rem] font-bold cursor-pointer uppercase tracking-wider shrink-0 shadow-[2px_2px_0_#07070c] hover:bg-[#e8eef5] active:translate-x-[1px] active:translate-y-[1px] disabled:bg-[#232338] disabled:text-[#5a607a] disabled:border-[#3a3d56] disabled:cursor-not-allowed disabled:shadow-none"
                                 >
-                                    {state.gameOver ? "SIGNAL LOST" : "NEXT TURN"}
+                                    {state.gameOver ? 'SIGNAL LOST' : 'NEXT TURN'}
                                 </button>
 
-                                {/* Right: Info & Purge */}
-                                <div className="text-right flex flex-col items-end">
-                                    <div>
-                                        <span className="font-bold text-danger uppercase text-[0.7rem]">VOID THREAT:</span> {state.demonStrength.toFixed(1)}
+                                <div className="text-right flex flex-col items-end min-w-0 gap-0.5">
+                                    <div className="text-[0.68rem] font-bold uppercase text-[#e03c28] whitespace-nowrap">
+                                        VOID THREAT: {state.demonStrength.toFixed(1)}
                                     </div>
-                                    <div className="italic text-[#888] text-[0.65rem] mb-0.5">{state.scoutReport}</div>
-
+                                    <div className="text-[#8b9bb4] text-[0.58rem] truncate max-w-[180px]">
+                                        {state.scoutReport}
+                                    </div>
                                     <button
                                         type="button"
                                         onClick={onBanish}
                                         disabled={state.gameOver || state.resources.shards < BANISH_COST}
-                                        className="bg-[rgba(204,51,255,0.2)] border border-secondary text-secondary px-2 py-0.5 text-[0.65rem] cursor-pointer font-bold uppercase disabled:opacity-50 hover:bg-secondary hover:text-black transition-colors"
+                                        className="bg-[#2c1428] border-2 border-[#cc33aa] text-[#cc33aa] rounded-none px-2 py-0.5 text-[0.62rem] cursor-pointer font-bold uppercase shadow-[2px_2px_0_#07070c] hover:bg-[#cc33aa] hover:text-[#07070c] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
                                         title={`Cost: ${BANISH_COST} Shards`}
                                     >
                                         PURGE (-{BANISH_THREAT_REDUCTION})
@@ -127,35 +173,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ state, onAllocate, onNextT
                             </div>
                         </div>
 
-                        {/* Defense Controls (Compact) */}
-                        <div className="mt-1">
-                            <DefenseControls
-                                currentStance={state.stance}
-                                hero={state.hero}
-                                onSetStance={onSetStance}
-                            />
-                        </div>
+                        <DefenseControls
+                            currentStance={state.stance}
+                            hero={state.hero}
+                            onSetStance={onSetStance}
+                        />
 
-                        {/* Allocation Controls (Percentage Based) */}
-                        <div className="mt-1">
-                            <Allocation
-                                state={state}
-                                allocation={state.allocation}
-
-                                onAllocate={onAllocate}
-                                isProcessing={state.gameOver}
-                            />
-                        </div>
+                        <Allocation
+                            state={state}
+                            allocation={state.allocation}
+                            onAllocate={onAllocate}
+                            isProcessing={state.gameOver}
+                        />
                     </div>
                 )}
 
-                {activeTab === 'MAP' && (
-                    <MapScreen state={state} />
-                )}
+                {activeTab === 'MAP' && <MapScreen state={state} />}
 
-                {activeTab === 'LOG' && (
-                    <EventLog logs={state.eventLog} />
-                )}
+                {activeTab === 'LOG' && <EventLog logs={state.eventLog} />}
 
                 {activeTab === 'TECH' && (
                     <ResearchScreen

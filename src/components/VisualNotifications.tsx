@@ -6,18 +6,18 @@ interface VisualNotificationsProps {
     currentTurn: number;
 }
 
-function getBorderColor(type: NotificationType): string {
+function getBadgeStyle(type: NotificationType): { border: string; text: string; bg: string; tag: string } {
     switch (type) {
         case 'RESEARCH_COMPLETE':
-            return 'var(--color-primary)';
+            return { border: '#33d6a6', text: '#33d6a6', bg: '#141422', tag: 'TECH' };
         case 'ATTACK':
-            return 'var(--color-danger)';
+            return { border: '#e03c28', text: '#e03c28', bg: '#2c1428', tag: 'ALERT' };
         case 'VICTORY':
-            return 'var(--color-secondary)';
+            return { border: '#ffd94a', text: '#ffd94a', bg: '#141422', tag: 'WIN' };
         case 'DEFEAT':
-            return '#666';
+            return { border: '#8b9bb4', text: '#8b9bb4', bg: '#141422', tag: 'LOST' };
         case 'GENERIC':
-            return '#fff';
+            return { border: '#e8eef5', text: '#e8eef5', bg: '#141422', tag: 'INFO' };
     }
 }
 
@@ -39,28 +39,35 @@ export const VisualNotifications: React.FC<VisualNotificationsProps> = ({ notifi
     if (!shouldShow) return null;
 
     return (
-        <div
-            className="absolute top-5 left-1/2 -translate-x-1/2 pointer-events-none z-[100] flex flex-col gap-1.5 items-center w-[90%] max-w-[400px]"
-        >
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none z-[100] flex flex-col gap-1.5 items-center w-[92%] max-w-[380px]">
             {recent.map(note => {
-                const color = getBorderColor(note.type);
+                const style = getBadgeStyle(note.type);
                 return (
                     <div
                         key={note.id}
-                        className="w-full px-3 py-2 rounded-sm shadow-[0_2px_10px_rgba(0,0,0,0.5)] pointer-events-auto backdrop-blur-sm flex flex-col justify-center border border-[#333]"
+                        className="w-full px-2 py-1.5 rounded-none pointer-events-auto flex flex-col justify-center border-2 shadow-[2px_2px_0_#07070c]"
                         style={{
-                            background: 'rgba(0, 10, 20, 0.95)',
-                            borderLeft: `3px solid ${color}`,
-                            animation: 'slideDown 0.3s ease-out, fadeOut 0.5s ease-in 2.5s forwards',
+                            backgroundColor: style.bg,
+                            borderColor: style.border,
                         }}
                     >
-                        <h4
-                            className="m-0 uppercase text-[0.8rem] tracking-wide font-bold"
-                            style={{ color }}
-                        >
-                            {note.title}
-                        </h4>
-                        <p className="mt-0.5 mb-0 text-[0.75rem] text-[#ccc] leading-tight">{note.message}</p>
+                        <div className="flex items-center gap-1.5">
+                            <span
+                                className="px-1 py-0 text-[0.55rem] font-mono font-bold uppercase tracking-wider text-[#07070c]"
+                                style={{ backgroundColor: style.border }}
+                            >
+                                {style.tag}
+                            </span>
+                            <h4
+                                className="m-0 uppercase text-[0.7rem] tracking-wider font-mono font-bold leading-none"
+                                style={{ color: style.text }}
+                            >
+                                {note.title}
+                            </h4>
+                        </div>
+                        <p className="mt-1 mb-0 text-[0.65rem] font-mono text-[#e8eef5] leading-tight">
+                            {note.message}
+                        </p>
                     </div>
                 );
             })}

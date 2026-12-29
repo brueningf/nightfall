@@ -2,7 +2,7 @@
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
   "include": ["src/engine/**/*.ts", "src/engine/__tests__/**/*.test.ts"],
   "exclude": []

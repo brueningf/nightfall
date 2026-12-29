@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:wasm": "cargo build --manifest-path rust/Cargo.toml --target wasm32-unknown-unknown --release && mkdir -p src/wasm && cp rust/target/wasm32-unknown-unknown/release/nightfall_engine.wasm src/wasm/nightfall_engine.wasm",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
     "test": "node --test src/engine/__tests__/*.test.ts",
