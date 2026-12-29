@@ -130,6 +130,16 @@ body {
     }
 }
 
+@keyframes fadeOut {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
 .shake {
     animation: shake 0.5s;
     animation-iteration-count: 1;

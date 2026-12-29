@@ -1,211 +1,139 @@
-export type Resources = {
-    food: number;
-    wood: number; // For buildings/repairs
-    shards: number; // "Intel" or "Mana"
-};
+export interface Resources {
+    readonly food: number;
+    readonly wood: number;
+    readonly shards: number;
+}
 
-export type AllocationPolicy = {
-    farmers: number; // 0-100 percentage
-    miners: number; // 0-100 percentage
-    soldiers: number; // 0-100 percentage
+export interface AllocationPolicy {
+    readonly farmers: number; // 0-100 percentage
+    readonly miners: number; // 0-100 percentage
+    readonly soldiers: number; // 0-100 percentage
     // Scientists are the remainder (100 - sum)
-};
+}
 
-export type Population = {
-    total: number;
-    // Current actual counts (calculated from policy per turn)
-    farmers: number;
-    miners: number;
-    soldiers: number;
-    scientists: number;
-};
+export interface Population {
+    readonly total: number;
+    readonly farmers: number;
+    readonly miners: number;
+    readonly soldiers: number;
+    readonly scientists: number;
+}
 
 export type Season = 'Spring' | 'Summer' | 'Autumn' | 'Winter';
 
-export type HellGate = {
-    id: string;
-    name: string;
-    distance: number; // km from fortress
-    activity: number; // 0-100% threat
-    status: 'DORMANT' | 'ACTIVE' | 'ERUPTING';
-};
+export type HellGateStatus = 'DORMANT' | 'ACTIVE' | 'ERUPTING';
+
+export interface HellGate {
+    readonly id: string;
+    readonly name: string;
+    readonly distance: number; // km from fortress
+    readonly activity: number; // 0-100% threat
+    readonly status: HellGateStatus;
+}
 
 export type DefenseStance = 'STANDARD' | 'MAN_THE_WALLS' | 'SALLY_FORTH';
 
-export type Hero = {
-    level: number;
-    xp: number;
-    might: number; // Flat defense bonus
-    status: 'READY' | 'RECOVERING';
-    cooldown: number;
-};
+export type HeroStatus = 'READY' | 'RECOVERING';
 
-export type TechId = 'CROP_ROTATION' | 'MASONRY' | 'STEEL_WEAPONS' | 'ARCANE_STUDIES' | 'HEAVY_PLOW' | 'IRON_ARMOR' | 'OBSIDIAN_WALLS' | 'CORE_STABILIZATION';
-
-export interface Tech {
-    id: TechId;
-    name: string;
-    description: string;
-    cost: number;
-    unlocked: boolean;
-    prerequisite?: TechId;
+export interface Hero {
+    readonly level: number;
+    readonly xp: number;
+    readonly might: number; // Flat defense bonus
+    readonly status: HeroStatus;
+    readonly cooldown: number;
 }
 
-export type GameState = {
-    turn: number;
-    stance: DefenseStance;
-    resources: Resources;
-    population: Population;
-    allocation: AllocationPolicy; // [NEW] The target ratios
-    activeResearchId: TechId | null; // [NEW] Currently researching
-    researchProgress: Record<TechId, number>; // [NEW] Progress towards cost
-    hellGates: HellGate[];
-    hero: Hero;
-    techs: Record<TechId, Tech>;
-    wallHealth: number;
-    maxWallHealth: number;
-    demonStrength: number;
-    scoutReport: string;
-    eventLog: string[];
+export const TECH_IDS = [
+    'CROP_ROTATION',
+    'MASONRY',
+    'STEEL_WEAPONS',
+    'ARCANE_STUDIES',
+    'HEAVY_PLOW',
+    'IRON_ARMOR',
+    'OBSIDIAN_WALLS',
+    'CORE_STABILIZATION',
+] as const;
 
+export type TechId = (typeof TECH_IDS)[number];
 
-    gameOver: boolean;
-    victory: boolean;
-    difficulty: Difficulty; // [NEW]
-    finalStand: {
-        active: boolean;
-        turnsRemaining: number;
-    };
-    notifications: GameNotification[];
-};
+export interface Tech {
+    readonly id: TechId;
+    readonly name: string;
+    readonly description: string;
+    readonly cost: number;
+    readonly unlocked: boolean;
+    readonly prerequisite?: TechId;
+}
 
-export type GameNotification = {
-    id: string;
-    type: 'RESEARCH_COMPLETE' | 'ATTACK' | 'VICTORY' | 'DEFEAT' | 'GENERIC';
-    title: string;
-    message: string;
-    turn: number;
-};
+export type NotificationType = 'RESEARCH_COMPLETE' | 'ATTACK' | 'VICTORY' | 'DEFEAT' | 'GENERIC';
 
-export type Difficulty = 'RECRUIT' | 'VETERAN' | 'COMMANDER' | 'LEGEND';
+export interface GameNotification {
+    readonly id: string;
+    readonly type: NotificationType;
+    readonly title: string;
+    readonly message: string;
+    readonly turn: number;
+}
+
+export const DIFFICULTIES = ['RECRUIT', 'VETERAN', 'COMMANDER', 'LEGEND'] as const;
+
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export interface FinalStandState {
+    readonly active: boolean;
+    readonly turnsRemaining: number;
+}
+
+export interface GameState {
+    readonly turn: number;
+    readonly stance: DefenseStance;
+    readonly resources: Resources;
+    readonly population: Population;
+    readonly allocation: AllocationPolicy;
+    readonly activeResearchId: TechId | null;
+    readonly researchProgress: Readonly<Record<TechId, number>>;
+    readonly hellGates: readonly HellGate[];
+    readonly hero: Hero;
+    readonly techs: Readonly<Record<TechId, Tech>>;
+    readonly wallHealth: number;
+    readonly maxWallHealth: number;
+    readonly demonStrength: number;
+    readonly scoutReport: string;
+    readonly eventLog: readonly string[];
+    readonly gameOver: boolean;
+    readonly victory: boolean;
+    readonly difficulty: Difficulty;
+    readonly finalStand: FinalStandState;
+    readonly notifications: readonly GameNotification[];
+}
+
+export interface ProductionSummary {
+    readonly food: number;
+    readonly knowledge: number;
+    readonly wallRepair: number;
+    readonly shards: number;
+}
+
+export interface DefenseSummary {
+    readonly soldierPower: number;
+    readonly heroBonus: number;
+    readonly totalDefense: number;
+}
+
+export interface GrowthSummary {
+    readonly foodProduced: number;
+    readonly foodConsumed: number;
+    readonly surplus: number;
+    readonly natality: number;
+    readonly mortality: number;
+    readonly delta: number;
+}
+
+export interface InvariantViolation {
+    readonly code: string;
+    readonly message: string;
+}
 
 export const MAX_POPULATION = 1000;
-
-export const INITIAL_STATE: GameState = {
-    turn: 1,
-    stance: 'STANDARD',
-    resources: {
-        food: 100,
-        wood: 50,
-        shards: 0,
-    },
-    population: {
-        total: 10,
-        farmers: 5,
-        miners: 2,
-        soldiers: 3,
-        scientists: 0,
-    },
-    allocation: {
-        farmers: 40,
-        miners: 5,
-        soldiers: 0,
-    },
-    activeResearchId: null,
-    researchProgress: {
-        'CROP_ROTATION': 0,
-        'MASONRY': 0,
-        'STEEL_WEAPONS': 0,
-        'ARCANE_STUDIES': 0,
-        'HEAVY_PLOW': 0,
-        'IRON_ARMOR': 0,
-        'OBSIDIAN_WALLS': 0,
-        'CORE_STABILIZATION': 0
-    },
-    hellGates: [
-        { id: 'g1', name: 'Gate of Cinders', distance: 50, activity: 10, status: 'DORMANT' },
-        { id: 'g2', name: 'Abyssal Rift', distance: 120, activity: 0, status: 'DORMANT' }
-    ],
-    hero: {
-        level: 1,
-        xp: 0,
-        might: 10,
-        status: 'READY',
-        cooldown: 0
-    },
-    techs: {
-        'CROP_ROTATION': {
-            id: 'CROP_ROTATION',
-            name: "Hydroponic Synthesis",
-            description: "+25% Food Production (Tier 1)",
-            cost: 50,
-            unlocked: false
-        },
-        'MASONRY': {
-            id: 'MASONRY',
-            name: "Ferrocrete Walls",
-            description: "+25% Wall Repair/Max Health (Tier 1)",
-            cost: 80,
-            unlocked: false
-        },
-        'ARCANE_STUDIES': {
-            id: 'ARCANE_STUDIES',
-            name: "Void Theory",
-            description: "+25% Scientist Output / Improves Banishment (Tier 1)",
-            cost: 150,
-            unlocked: false
-        },
-        'STEEL_WEAPONS': {
-            id: 'STEEL_WEAPONS',
-            name: "Plasma Rifles",
-            description: "+20% Soldier Damage (Tier 1)",
-            cost: 100,
-            unlocked: false
-        },
-        'HEAVY_PLOW': {
-            id: 'HEAVY_PLOW',
-            name: "Atmospheric Condensers",
-            description: "+25% Food Production (Tier 2)",
-            cost: 120,
-            unlocked: false,
-            prerequisite: 'CROP_ROTATION'
-        },
-        'IRON_ARMOR': {
-            id: 'IRON_ARMOR',
-            name: "Plasteel Plating", // Space Theme
-            description: "+20% Defense (Tier 2)",
-            cost: 120,
-            unlocked: false,
-            prerequisite: 'STEEL_WEAPONS'
-        },
-        'OBSIDIAN_WALLS': {
-            id: 'OBSIDIAN_WALLS',
-            name: "Obsidian Composites",
-            description: "+50% Wall Health (Tier 2)",
-            cost: 150,
-            unlocked: false,
-            prerequisite: 'MASONRY'
-        },
-        'CORE_STABILIZATION': {
-            id: 'CORE_STABILIZATION',
-            name: "The Ignition Protocol",
-            description: "Reignite the Incendium Core. Requires 2000 Shards. Starts THE FINAL STAND.",
-            // Let's make it a tech you research for 1000 Knowledge.
-            cost: 500, // High knowledge cost
-            unlocked: false
-        }
-    },
-    wallHealth: 100,
-    maxWallHealth: 100,
-    demonStrength: 5, // Starts low
-    scoutReport: "Scouts report minimal activity.",
-    eventLog: ["The Long Night has begun. Survive.", "Welcome to NightFall."],
-    gameOver: false,
-    victory: false,
-    difficulty: 'VETERAN',
-    finalStand: {
-        active: false,
-        turnsRemaining: 0
-    },
-    notifications: []
-};
+export const MAX_EVENT_LOG_LENGTH = 10;
+export const MAX_NOTIFICATIONS_LENGTH = 20;

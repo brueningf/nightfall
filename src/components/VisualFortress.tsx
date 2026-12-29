@@ -47,7 +47,7 @@ export const VisualFortress: React.FC<VisualFortressProps> = ({ state }) => {
                 <div className={`absolute inset-0 w-full h-full pointer-events-none transition-all duration-500 z-[4] block ${isSallyForth
                     ? 'top-auto bottom-[5px] left-[80%] scale-80'
                     : 'top-[35%] left-[48%] scale-60'}`}>
-                    <HeroIcon level={state.hero.level} />
+                    <HeroIcon />
                 </div>
             )}
 

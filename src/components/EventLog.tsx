@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface EventLogProps {
-    logs: string[];
+    logs: readonly string[];
 }
 
 export const EventLog: React.FC<EventLogProps> = ({ logs }) => {

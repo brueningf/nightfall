@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
+    "test": "node --test src/engine/__tests__/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,31 +1,78 @@
-import type { GameState } from "./types";
+import { isValidGameState } from './invariants.ts';
+import type { GameState } from './types.ts';
 
-const SAVE_KEY = "nightfall_save_v1";
+export const SAVE_KEY = 'nightfall_save_v1';
 
-export function saveGame(state: GameState): void {
-    try {
-        const serialized = JSON.stringify(state);
-        localStorage.setItem(SAVE_KEY, serialized);
-    } catch (e) {
-        console.error("Failed to save game", e);
-    }
+export interface StorageLike {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+    removeItem(key: string): void;
 }
 
-export function loadGame(): GameState | null {
+function getDefaultStorage(): StorageLike | null {
     try {
-        const serialized = localStorage.getItem(SAVE_KEY);
-        if (!serialized) return null;
-        return JSON.parse(serialized) as GameState;
-    } catch (e) {
-        console.error("Failed to load game", e);
+        if (typeof window !== 'undefined' && window.localStorage) {
+            return window.localStorage;
+        }
+    } catch {
+        // Storage access can throw in sandboxed iframes or strict privacy modes.
+    }
+    return null;
+}
+
+export function serializeGameState(state: GameState): string {
+    return JSON.stringify(state);
+}
+
+export function deserializeGameState(serialized: string): GameState | null {
+    try {
+        const parsed: unknown = JSON.parse(serialized);
+        if (!isValidGameState(parsed)) {
+            return null;
+        }
+        return parsed;
+    } catch {
         return null;
     }
 }
 
-export function hasSaveGame(): boolean {
-    return !!localStorage.getItem(SAVE_KEY);
+export function saveGame(state: GameState, storage: StorageLike | null = getDefaultStorage()): boolean {
+    if (!storage) return false;
+    try {
+        storage.setItem(SAVE_KEY, serializeGameState(state));
+        return true;
+    } catch (err) {
+        console.error('Failed to save game', err);
+        return false;
+    }
 }
 
-export function clearSave(): void {
-    localStorage.removeItem(SAVE_KEY);
+export function loadGame(storage: StorageLike | null = getDefaultStorage()): GameState | null {
+    if (!storage) return null;
+    try {
+        const serialized = storage.getItem(SAVE_KEY);
+        if (!serialized) return null;
+        return deserializeGameState(serialized);
+    } catch (err) {
+        console.error('Failed to load game', err);
+        return null;
+    }
+}
+
+export function hasSaveGame(storage: StorageLike | null = getDefaultStorage()): boolean {
+    if (!storage) return false;
+    try {
+        return storage.getItem(SAVE_KEY) !== null;
+    } catch {
+        return false;
+    }
+}
+
+export function clearSave(storage: StorageLike | null = getDefaultStorage()): void {
+    if (!storage) return;
+    try {
+        storage.removeItem(SAVE_KEY);
+    } catch (err) {
+        console.error('Failed to clear save', err);
+    }
 }

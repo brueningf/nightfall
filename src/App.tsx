@@ -1,127 +1,136 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import './index.css';
 import { Dashboard } from './components/Dashboard';
 import { MainMenu } from './components/MainMenu';
 import { InfoScreen } from './components/InfoScreen';
 import { GameOverScreen } from './components/GameOverScreen';
 import { VictoryScreen } from './components/VictoryScreen';
-import { INITIAL_STATE } from './engine/types';
-import type { GameState, TechId } from './engine/types';
-import { processTurn, startResearch, banishDemons, igniteCore } from './engine/engine';
+import { SettingsScreen } from './components/SettingsScreen';
+import { ScoresScreen } from './components/ScoresScreen';
+import { createInitialState } from './engine/constants';
+import type { AllocationPolicy, DefenseStance, Difficulty, GameState, TechId } from './engine/types';
+import { processTurn, startResearch, banishDemons, igniteCore, normalizeAllocation } from './engine/engine';
 import { audioController } from './engine/audio';
 import { saveGame, loadGame, clearSave } from './engine/persistence';
 
-import { SettingsScreen } from './components/SettingsScreen';
-import { ScoresScreen } from './components/ScoresScreen';
-
-type Screen = 'MENU' | 'GAME' | 'INFO' | 'GAMEOVER' | 'VICTORY' | 'SETTINGS' | 'RESEARCH' | 'SCORES';
+type Screen = 'MENU' | 'GAME' | 'INFO' | 'GAMEOVER' | 'VICTORY' | 'SETTINGS' | 'SCORES';
 
 function App() {
     const [screen, setScreen] = useState<Screen>('MENU');
-    const [gameState, setGameState] = useState<GameState>(INITIAL_STATE);
+    const [gameState, setGameState] = useState<GameState>(() => createInitialState('VETERAN'));
     const [isShaking, setIsShaking] = useState(false);
 
-    // Audio State Management
-    useState(() => {
-        // Run once on mount? No, cleaner to use useEffect dependency on screen
-    });
+    const timeoutsRef = useRef<number[]>([]);
 
-    // We use a useEffect inside the component (need to import useEffect)
-    // to trigger music changes. 
-    // Wait, create separate useEffect below.
+    const clearPendingTimeouts = useCallback(() => {
+        for (const id of timeoutsRef.current) {
+            window.clearTimeout(id);
+        }
+        timeoutsRef.current = [];
+    }, []);
 
+    const scheduleTimeout = useCallback((fn: () => void, delayMs: number) => {
+        const id = window.setTimeout(() => {
+            timeoutsRef.current = timeoutsRef.current.filter(t => t !== id);
+            fn();
+        }, delayMs);
+        timeoutsRef.current.push(id);
+    }, []);
 
-    // Initial load check? No, we do it on "Continue" click.
+    useEffect(() => {
+        return () => clearPendingTimeouts();
+    }, [clearPendingTimeouts]);
 
-    const handleNewGame = (difficulty: any) => {
-        // Create custom initial state with selected difficulty
-        const startState = { ...INITIAL_STATE, difficulty: difficulty };
+    const handleNewGame = useCallback((difficulty: Difficulty) => {
+        clearPendingTimeouts();
+        const startState = createInitialState(difficulty);
         setGameState(startState);
-        saveGame(startState); // Ensure clean state is saved
+        saveGame(startState);
         setScreen('GAME');
         audioController.playStart();
-    };
+    }, [clearPendingTimeouts]);
 
-    const handleContinue = () => {
+    const handleContinue = useCallback(() => {
+        clearPendingTimeouts();
         const saved = loadGame();
-        if (saved && saved.allocation) {
+        if (saved) {
             setGameState(saved);
             setScreen('GAME');
             audioController.playStart();
         } else {
-            // Fallback if save is old/broken
-            console.warn("Save incompatible, starting new.");
+            console.warn('Save incompatible or corrupted, starting new game.');
             handleNewGame('VETERAN');
         }
-    };
+    }, [clearPendingTimeouts, handleNewGame]);
 
-    const handleResearch = (techId: TechId) => {
+    const handleResearch = useCallback((techId: TechId) => {
         setGameState(prev => {
             const next = startResearch(prev, techId);
-            saveGame(next);
+            if (next !== prev) saveGame(next);
             return next;
         });
-        // Audio for "Project Started"
-    };
+    }, []);
 
-    const handleBanish = () => {
+    const handleBanish = useCallback(() => {
         setGameState(prev => {
             const next = banishDemons(prev);
-            saveGame(next);
+            if (next !== prev) saveGame(next);
             return next;
         });
-        audioController.playResearch(); // Use research sound for now
-    };
+        audioController.playResearch();
+    }, []);
 
-    const handleIgnite = () => {
+    const handleIgnite = useCallback(() => {
         setGameState(prev => {
             const next = igniteCore(prev);
-            saveGame(next); // Save the Final Stand state
+            if (next !== prev) saveGame(next);
             return next;
         });
-        audioController.playStart(); // Epic sound?
-        setScreen('GAME'); // Close modal to show the event log
-    };
+        audioController.playStart();
+        setScreen('GAME');
+    }, []);
 
-    const handleTurn = () => {
+    const handleTurn = useCallback(() => {
         audioController.playTurnEnd();
         setGameState(prev => {
             const next = processTurn(prev, undefined, prev.stance);
 
-            // Check for Game Over
             if (next.victory) {
-                audioController.playStart(); // Victory Sound?
+                audioController.playStart();
                 clearSave();
-                setTimeout(() => setScreen('VICTORY'), 2000);
+                scheduleTimeout(() => setScreen('VICTORY'), 2000);
             } else if (next.gameOver) {
                 audioController.playDefeat();
                 clearSave();
-                setTimeout(() => setScreen('GAMEOVER'), 2000); // Delay for effect
+                scheduleTimeout(() => setScreen('GAMEOVER'), 2000);
             } else {
-                saveGame(next); // Auto-save
+                saveGame(next);
             }
 
-            // Simple check for damage to play sound and shake
             if (next.wallHealth < prev.wallHealth) {
-                setTimeout(() => {
+                scheduleTimeout(() => {
                     audioController.playAttack();
                     setIsShaking(true);
-                    setTimeout(() => setIsShaking(false), 500);
+                    scheduleTimeout(() => setIsShaking(false), 500);
                 }, 500);
             }
             return next;
         });
-    };
+    }, [scheduleTimeout]);
 
-    const handleAllocate = (newPolicy: any) => {
-        setGameState(prev => ({ ...prev, allocation: newPolicy }));
-    };
+    const handleAllocate = useCallback((newPolicy: AllocationPolicy) => {
+        const normalized = normalizeAllocation(newPolicy);
+        setGameState(prev => ({ ...prev, allocation: normalized }));
+    }, []);
 
+    const handleStance = useCallback((stance: DefenseStance) => {
+        setGameState(prev => ({ ...prev, stance }));
+    }, []);
 
-
-    const handleStance = (stance: any) => {
-        setGameState(prev => ({ ...prev, stance: stance }));
-    };
+    const handleReturnToMenu = useCallback(() => {
+        clearPendingTimeouts();
+        setScreen('MENU');
+    }, [clearPendingTimeouts]);
 
     useEffect(() => {
         switch (screen) {
@@ -144,7 +153,9 @@ function App() {
     }, [screen]);
 
     return (
-        <div className={`flex flex-col h-full w-full bg-bg relative overflow-hidden md:max-w-[480px] md:mx-auto md:shadow-[0_0_40px_rgba(0,0,0,0.8)] md:border-x md:border-[#222] ${isShaking ? 'shake' : ''}`}>
+        <div
+            className={`flex flex-col h-full w-full bg-bg relative overflow-hidden md:max-w-[480px] md:mx-auto md:shadow-[0_0_40px_rgba(0,0,0,0.8)] md:border-x md:border-[#222] ${isShaking ? 'shake' : ''}`}
+        >
             {screen === 'MENU' && (
                 <MainMenu
                     onNewGame={handleNewGame}
@@ -155,49 +166,39 @@ function App() {
                 />
             )}
 
-            {screen === 'INFO' && (
-                <InfoScreen onBack={() => setScreen('MENU')} />
-            )}
+            {screen === 'INFO' && <InfoScreen onBack={() => setScreen('MENU')} />}
 
-            {screen === 'SETTINGS' && (
-                <SettingsScreen onBack={() => setScreen('MENU')} />
-            )}
+            {screen === 'SETTINGS' && <SettingsScreen onBack={() => setScreen('MENU')} />}
 
-            {screen === 'SCORES' && (
-                <ScoresScreen onBack={() => setScreen('MENU')} />
-            )}
+            {screen === 'SCORES' && <ScoresScreen onBack={() => setScreen('MENU')} />}
 
             {screen === 'GAMEOVER' && (
                 <GameOverScreen
                     daysSurvived={gameState.turn}
-                    reason={gameState.wallHealth <= 0 ? "The Walls Have Fallen" : "The Last Soul Has Faded"}
-                    onRestart={() => setScreen('MENU')}
+                    reason={gameState.wallHealth <= 0 ? 'The Walls Have Fallen' : 'The Last Soul Has Faded'}
+                    onRestart={handleReturnToMenu}
                 />
             )}
 
             {screen === 'VICTORY' && (
                 <VictoryScreen
                     daysSurvived={gameState.turn}
-                    onRestart={() => setScreen('MENU')}
+                    onRestart={handleReturnToMenu}
                 />
             )}
 
             {screen === 'GAME' && (
-                <>
-                    <Dashboard
-                        state={gameState}
-                        onAllocate={handleAllocate}
-                        onNextTurn={handleTurn}
-                        onSetStance={handleStance}
-                        onResearch={handleResearch}
-                        onIgnite={handleIgnite}
-                        onBanish={handleBanish}
-                        onMenu={() => setScreen('MENU')}
-                    />
-                </>
+                <Dashboard
+                    state={gameState}
+                    onAllocate={handleAllocate}
+                    onNextTurn={handleTurn}
+                    onSetStance={handleStance}
+                    onResearch={handleResearch}
+                    onIgnite={handleIgnite}
+                    onBanish={handleBanish}
+                    onMenu={handleReturnToMenu}
+                />
             )}
-
-
         </div>
     );
 }

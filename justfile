@@ -16,7 +16,11 @@ preview:
 
 # Run tests
 test:
-  @echo "No test suite configured yet"
+  pnpm test
+
+# Type-check without emitting
+typecheck:
+  pnpm typecheck
 
 # Run ESLint
 lint:

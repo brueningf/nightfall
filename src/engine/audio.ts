@@ -1,35 +1,76 @@
-// Enhanced Audio Controller with File-Based Music & Generative SFX
+type MusicTrack = 'MENU' | 'GAME' | 'VICTORY' | 'DEFEAT';
+
+interface WebkitWindow extends Window {
+    webkitAudioContext?: typeof AudioContext;
+}
+
+const MUSIC_FILES: Readonly<Record<MusicTrack, string>> = {
+    MENU: '/game_music_main.mp3',
+    GAME: '/game_music_1.mp3',
+    VICTORY: '/game_music_calm.mp3',
+    DEFEAT: '/game_music_calm.mp3',
+};
+
+function readStorage(key: string): string | null {
+    try {
+        return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeStorage(key: string, value: string): void {
+    try {
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem(key, value);
+        }
+    } catch {
+        // Ignore storage quota or privacy-mode errors.
+    }
+}
+
+function clampVolume(vol: number): number {
+    if (!Number.isFinite(vol)) return 50;
+    return Math.min(100, Math.max(0, Math.round(vol)));
+}
+
+/**
+ * Enhanced Audio Controller with File-Based Music & Generative SFX.
+ */
 class AudioController {
     private ctx: AudioContext | null = null;
-
     private masterGain: GainNode | null = null;
     private musicGain: GainNode | null = null;
     private sfxGain: GainNode | null = null;
 
     // Track Management
     private currentAudio: HTMLAudioElement | null = null;
-    private currentTrack: 'MENU' | 'GAME' | 'VICTORY' | 'DEFEAT' | null = null;
-
+    private currentSource: MediaElementAudioSourceNode | null = null;
+    private currentTrack: MusicTrack | null = null;
 
     // Effects
     private delayNode: DelayNode | null = null;
     private feedbackNode: GainNode | null = null;
 
     // Settings
-    public musicEnabled: boolean = true;
-    public sfxEnabled: boolean = true;
-    public volume: number = 50;
+    public musicEnabled = true;
+    public sfxEnabled = true;
+    public volume = 50;
 
     constructor() {
+        this.loadSettings();
+
+        if (typeof window === 'undefined') return;
+
         try {
-            const CtxClass = window.AudioContext || (window as any).webkitAudioContext;
+            const audioWindow = window as WebkitWindow;
+            const CtxClass = window.AudioContext ?? audioWindow.webkitAudioContext;
+            if (!CtxClass) return;
             this.ctx = new CtxClass();
-        } catch (e) {
-            console.error("Web Audio API not supported", e);
+        } catch (err) {
+            console.error('Web Audio API not supported', err);
             return;
         }
-
-        if (!this.ctx) return;
 
         // Master Chain
         this.masterGain = this.ctx.createGain();
@@ -48,40 +89,37 @@ class AudioController {
 
         // Delay Chain (Dub Effect for SFX)
         this.delayNode = this.ctx.createDelay();
-        this.delayNode.delayTime.value = 0.4; // 400ms delay
+        this.delayNode.delayTime.value = 0.4;
         this.feedbackNode = this.ctx.createGain();
-        this.feedbackNode.gain.value = 0.3; // 30% feedback
+        this.feedbackNode.gain.value = 0.3;
 
-        // Connect Delay: SFX -> Delay -> Feedback -> Delay -> Master
         this.delayNode.connect(this.feedbackNode);
         this.feedbackNode.connect(this.delayNode);
         this.delayNode.connect(this.masterGain);
 
-        this.delayNode.connect(this.masterGain);
-
-        // Load Settings
-        this.loadSettings();
         this.applySettings();
     }
 
-    private loadSettings() {
-        const savedMusic = localStorage.getItem('nightfall_music');
-        const savedSfx = localStorage.getItem('nightfall_sfx');
-        const savedVol = localStorage.getItem('nightfall_volume');
+    private loadSettings(): void {
+        const savedMusic = readStorage('nightfall_music');
+        const savedSfx = readStorage('nightfall_sfx');
+        const savedVol = readStorage('nightfall_volume');
 
         if (savedMusic !== null) this.musicEnabled = savedMusic === 'true';
         if (savedSfx !== null) this.sfxEnabled = savedSfx === 'true';
-        if (savedVol !== null) this.volume = parseInt(savedVol);
+        if (savedVol !== null) {
+            const parsed = Number.parseInt(savedVol, 10);
+            this.volume = clampVolume(parsed);
+        }
     }
 
-    public setMusicEnabled(enabled: boolean) {
+    public setMusicEnabled(enabled: boolean): void {
         this.musicEnabled = enabled;
-        localStorage.setItem('nightfall_music', String(enabled));
+        writeStorage('nightfall_music', String(enabled));
         this.applySettings();
 
         if (enabled) {
             if (this.currentTrack) {
-                // Restart current track if we just enabled it
                 const track = this.currentTrack;
                 this.currentTrack = null;
                 this.startMusic(track);
@@ -91,49 +129,56 @@ class AudioController {
         }
     }
 
-    public setSfxEnabled(enabled: boolean) {
+    public setSfxEnabled(enabled: boolean): void {
         this.sfxEnabled = enabled;
-        localStorage.setItem('nightfall_sfx', String(enabled));
+        writeStorage('nightfall_sfx', String(enabled));
         this.applySettings();
     }
 
-    public setVolume(vol: number) {
-        this.volume = vol;
-        localStorage.setItem('nightfall_volume', String(vol));
+    public setVolume(vol: number): void {
+        this.volume = clampVolume(vol);
+        writeStorage('nightfall_volume', String(this.volume));
         this.applySettings();
     }
 
-    private applySettings() {
+    private applySettings(): void {
         if (!this.masterGain || !this.musicGain || !this.sfxGain) return;
 
-        // Master Volume (Logarithmic-ish check)
-        this.masterGain.gain.setValueAtTime(this.volume / 100, this.ctx?.currentTime || 0);
-
-        // Individual Mutes
-        this.musicGain.gain.setValueAtTime(this.musicEnabled ? 0.3 : 0, this.ctx?.currentTime || 0);
-        this.sfxGain.gain.setValueAtTime(this.sfxEnabled ? 0.4 : 0, this.ctx?.currentTime || 0);
+        const now = this.ctx?.currentTime ?? 0;
+        this.masterGain.gain.setValueAtTime(this.volume / 100, now);
+        this.musicGain.gain.setValueAtTime(this.musicEnabled ? 0.3 : 0, now);
+        this.sfxGain.gain.setValueAtTime(this.sfxEnabled ? 0.4 : 0, now);
     }
 
-    // Public method to be called on user interaction
-    public resume() {
+    public resume(): void {
         if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume().then(() => {
-                // Retry playback if we have a current track but no audio playing
-                if (this.currentTrack && (!this.currentAudio || this.currentAudio.paused)) {
-                    const track = this.currentTrack;
-                    this.currentTrack = null;
-                    this.startMusic(track);
-                }
-            });
+            this.ctx
+                .resume()
+                .then(() => {
+                    if (this.currentTrack && (!this.currentAudio || this.currentAudio.paused)) {
+                        const track = this.currentTrack;
+                        this.currentTrack = null;
+                        this.startMusic(track);
+                    }
+                })
+                .catch(() => {
+                    // Browser may still reject resume until a direct gesture.
+                });
         }
     }
 
-    private ensureContext() {
+    private ensureContext(): void {
         this.resume();
     }
 
-    // Generic envelope generator for SFX
-    private playOscillator(freq: number, type: OscillatorType, startTime: number, duration: number, vol: number, useDelay: boolean = false) {
+    private playOscillator(
+        freq: number,
+        type: OscillatorType,
+        startTime: number,
+        duration: number,
+        vol: number,
+        useDelay = false,
+    ): void {
         if (!this.ctx || !this.sfxGain || !this.sfxEnabled) return;
 
         const osc = this.ctx.createOscillator();
@@ -142,7 +187,6 @@ class AudioController {
         osc.type = type;
         osc.frequency.setValueAtTime(freq, startTime);
 
-        // ADSR
         gain.gain.setValueAtTime(0, startTime);
         gain.gain.linearRampToValueAtTime(vol, startTime + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
@@ -152,7 +196,7 @@ class AudioController {
 
         if (useDelay && this.delayNode) {
             const delaySend = this.ctx.createGain();
-            delaySend.gain.value = 0.4; // Send level
+            delaySend.gain.value = 0.4;
             gain.connect(delaySend);
             delaySend.connect(this.delayNode);
         }
@@ -161,17 +205,20 @@ class AudioController {
         osc.stop(startTime + duration);
     }
 
-    private playNoise(duration: number, vol: number) {
+    private playNoise(duration: number, vol: number): void {
         if (!this.ctx || !this.sfxGain || !this.sfxEnabled) return;
-        const bufferSize = this.ctx.sampleRate * duration;
+
+        const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
         const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
 
         const noise = this.ctx.createBufferSource();
         noise.buffer = buffer;
-        const gain = this.ctx.createGain();
 
+        const gain = this.ctx.createGain();
         const filter = this.ctx.createBiquadFilter();
         filter.type = 'lowpass';
         filter.frequency.value = 600;
@@ -185,30 +232,28 @@ class AudioController {
         noise.start();
     }
 
-    playClick() {
+    public playClick(): void {
+        this.resume();
+        if (!this.ctx) return;
+        this.playOscillator(1500, 'sine', this.ctx.currentTime, 0.05, 0.1);
+    }
+
+    public playTurnEnd(): void {
         this.resume();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
-        this.playOscillator(1500, 'sine', t, 0.05, 0.1);
+        this.playOscillator(329.63, 'triangle', t, 0.5, 0.1, true);
+        this.playOscillator(493.88, 'triangle', t + 0.1, 0.5, 0.1, true);
     }
 
-    playTurnEnd() {
-        this.resume();
-        if (!this.ctx) return;
-        const t = this.ctx.currentTime;
-        this.playOscillator(329.63, 'triangle', t, 0.5, 0.1, true); // E4
-        this.playOscillator(493.88, 'triangle', t + 0.1, 0.5, 0.1, true); // B4
-    }
-
-    playAttack() {
+    public playAttack(): void {
         this.ensureContext();
         if (!this.ctx) return;
         this.playNoise(0.3, 0.6);
-        const t = this.ctx.currentTime;
-        this.playOscillator(55, 'sawtooth', t, 0.4, 0.4);
+        this.playOscillator(55, 'sawtooth', this.ctx.currentTime, 0.4, 0.4);
     }
 
-    playBuild() {
+    public playBuild(): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
@@ -216,7 +261,7 @@ class AudioController {
         this.playOscillator(220, 'square', t + 0.1, 0.05, 0.2);
     }
 
-    playResearch() {
+    public playResearch(): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
@@ -226,32 +271,41 @@ class AudioController {
         });
     }
 
-    playStart() {
+    public playStart(): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
-        this.playOscillator(55, 'sawtooth', t, 3.0, 0.3, true); // Deep drone
+        this.playOscillator(55, 'sawtooth', t, 3.0, 0.3, true);
         this.playOscillator(110, 'sine', t + 0.5, 2.0, 0.2, true);
     }
 
-    playDefeat() {
+    public playDefeat(): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
         this.playOscillator(55, 'sawtooth', t, 3.0, 0.4);
-        this.playOscillator(82.41, 'sawtooth', t + 0.1, 3.0, 0.3); // Minor
+        this.playOscillator(82.41, 'sawtooth', t + 0.1, 3.0, 0.3);
     }
 
-    stopMusic() {
+    public stopMusic(): void {
+        if (this.currentSource) {
+            try {
+                this.currentSource.disconnect();
+            } catch {
+                // Already disconnected.
+            }
+            this.currentSource = null;
+        }
         if (this.currentAudio) {
             this.currentAudio.pause();
             this.currentAudio.currentTime = 0;
+            this.currentAudio = null;
         }
     }
 
-    startMusic(track: 'MENU' | 'GAME' | 'VICTORY' | 'DEFEAT') {
+    public startMusic(track: MusicTrack): void {
         if (!this.musicEnabled) {
-            this.currentTrack = track; // Remember expectation
+            this.currentTrack = track;
             return;
         }
         if (this.currentTrack === track && this.currentAudio && !this.currentAudio.paused) return;
@@ -259,39 +313,26 @@ class AudioController {
         this.stopMusic();
         this.currentTrack = track;
 
-        let filename = '';
-        switch (track) {
-            case 'MENU':
-                filename = '/game_music_main.mp3';
-                break;
-            case 'GAME':
-                filename = '/game_music_1.mp3';
-                break;
-            case 'VICTORY':
-                filename = '/game_music_calm.mp3';
-                break;
-            case 'DEFEAT':
-                filename = '/game_music_calm.mp3';
-                break;
+        const filename = MUSIC_FILES[track];
+        if (!filename || !this.ctx || !this.musicGain) return;
+
+        const audio = new Audio(filename);
+        audio.loop = true;
+        audio.volume = 1.0;
+        this.currentAudio = audio;
+
+        try {
+            const source = this.ctx.createMediaElementSource(audio);
+            source.connect(this.musicGain);
+            this.currentSource = source;
+        } catch {
+            // Media element source creation can fail if unsupported.
         }
 
-        if (filename && this.ctx && this.musicGain) {
-            this.currentAudio = new Audio(filename);
-            this.currentAudio.loop = true;
-            this.currentAudio.volume = 1.0;
-
-            try {
-                const source = this.ctx.createMediaElementSource(this.currentAudio);
-                source.connect(this.musicGain);
-            } catch (e) {
-                // Ignore re-connection errors if we partly initialized
-            }
-
-            this.currentAudio.play().catch(() => {
-                // Expected if no interaction yet. Will be handled by resume().
-                console.warn("Audio waiting for interaction...");
-            });
-        }
+        audio.play().catch(() => {
+            // Expected before first user interaction; handled by resume().
+        });
     }
 }
+
 export const audioController = new AudioController();

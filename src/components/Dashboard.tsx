@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BANISH_COST, BANISH_THREAT_REDUCTION } from '../engine/constants';
 import type { GameState, AllocationPolicy, DefenseStance, TechId } from '../engine/types';
 import { Allocation } from './Allocation';
 import { EventLog } from './EventLog';
@@ -114,12 +115,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ state, onAllocate, onNextT
                                     <div className="italic text-[#888] text-[0.65rem] mb-0.5">{state.scoutReport}</div>
 
                                     <button
+                                        type="button"
                                         onClick={onBanish}
-                                        disabled={state.resources.shards < 100}
+                                        disabled={state.gameOver || state.resources.shards < BANISH_COST}
                                         className="bg-[rgba(204,51,255,0.2)] border border-secondary text-secondary px-2 py-0.5 text-[0.65rem] cursor-pointer font-bold uppercase disabled:opacity-50 hover:bg-secondary hover:text-black transition-colors"
-                                        title="Cost: 100 Shards"
+                                        title={`Cost: ${BANISH_COST} Shards`}
                                     >
-                                        In. PURGE (-2)
+                                        PURGE (-{BANISH_THREAT_REDUCTION})
                                     </button>
                                 </div>
                             </div>
