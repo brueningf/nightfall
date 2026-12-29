@@ -1,5 +1,6 @@
 import React from 'react';
 import type { GameState } from '../engine/types';
+import { getGateIdentity } from '../engine/progression';
 
 interface MapScreenProps {
     state: GameState;
@@ -117,6 +118,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ state }) => {
                         const bottomPos = 24 + (normalizedDist / maxDist) * 60 + (idx % 2) * 14;
                         const leftPos = idx % 2 === 0 ? 72 : 28;
                         const isActive = gate.status !== 'DORMANT';
+                        const identity = getGateIdentity(gate.id);
 
                         return (
                             <div
@@ -127,6 +129,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ state }) => {
                                     left: `${leftPos}%`,
                                     transform: 'translateX(-50%)',
                                 }}
+                                title={identity.effect}
                             >
                                 <div
                                     className={`p-0.5 bg-[#07070c] border-2 shadow-[2px_2px_0_#07070c] ${
@@ -143,8 +146,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({ state }) => {
                                     >
                                         {gate.name}
                                     </span>
-                                    <span className="text-[0.52rem] text-[#8b9bb4] leading-none">
-                                        {gate.distance}KM
+                                    <span className="text-[0.48rem] font-bold uppercase text-[#cc33aa] leading-none mt-0.5">
+                                        {identity.role}
+                                    </span>
+                                    <span className="text-[0.52rem] text-[#8b9bb4] leading-none mt-0.5">
+                                        {gate.distance}KM · {gate.status}
                                     </span>
                                     {isActive && (
                                         <span className="text-[0.52rem] text-[#ffd94a] font-bold leading-none mt-0.5">

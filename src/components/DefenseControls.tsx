@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DefenseStance, Hero } from '../engine/types';
 import { HERO_XP_PER_LEVEL_MULTIPLIER } from '../engine/constants';
+import { getCommanderRank } from '../engine/progression';
 import { Icon } from '@iconify/react';
 
 interface DefenseControlsProps {
@@ -60,6 +61,7 @@ export const DefenseControls: React.FC<DefenseControlsProps> = ({ currentStance,
     const xpRatio = Math.max(0, Math.min(1, hero.xp / xpTarget));
     const filledSegments = Math.round(xpRatio * XP_SEGMENTS);
     const isReady = hero.status === 'READY';
+    const rank = getCommanderRank(hero.level);
 
     return (
         <div className="flex flex-col gap-1.5 p-2 bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c]">
@@ -98,7 +100,7 @@ export const DefenseControls: React.FC<DefenseControlsProps> = ({ currentStance,
                 <div className="px-1.5 py-0.5 bg-[#ffd94a] text-[#07070c] font-bold uppercase shrink-0 leading-none">
                     LVL {hero.level}
                 </div>
-                <span className="text-[#e8eef5] font-bold uppercase tracking-wider shrink-0">CMDR</span>
+                <span className="text-[#e8eef5] font-bold uppercase tracking-wider shrink-0">{rank}</span>
 
                 <div
                     className="flex-1 flex gap-[2px] h-2 bg-[#141422] p-[1px] border border-[#3a3d56]"

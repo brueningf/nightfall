@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { audioController } from '../engine/audio';
+import { LORE_FRAGMENTS, getUnlockedLoreIds } from '../engine/progression';
 
 interface InfoScreenProps {
     onBack: () => void;
@@ -7,6 +8,7 @@ interface InfoScreenProps {
 
 export const InfoScreen: React.FC<InfoScreenProps> = ({ onBack }) => {
     const [tab, setTab] = useState<'STORY' | 'RULES'>('STORY');
+    const unlockedIds = new Set(getUnlockedLoreIds());
 
     return (
         <div className="h-full w-full bg-[#07070c] text-[#e8eef5] flex flex-col">
@@ -43,7 +45,7 @@ export const InfoScreen: React.FC<InfoScreenProps> = ({ onBack }) => {
                         setTab('STORY');
                     }}
                 >
-                    LORE
+                    LORE ({unlockedIds.size}/{LORE_FRAGMENTS.length})
                 </button>
                 <button
                     type="button"
@@ -64,7 +66,6 @@ export const InfoScreen: React.FC<InfoScreenProps> = ({ onBack }) => {
             <div className="p-4 overflow-y-auto leading-relaxed text-[#e8eef5] text-xs flex-1 custom-scrollbar">
                 {tab === 'STORY' ? (
                     <div className="flex flex-col gap-3">
-                        {/* Crisp inline pixel-art Shattered Sun banner */}
                         <div className="pixel-panel-dark p-3 flex flex-col items-center justify-center relative overflow-hidden">
                             <svg
                                 width="160"
@@ -77,50 +78,63 @@ export const InfoScreen: React.FC<InfoScreenProps> = ({ onBack }) => {
                                 <rect width="80" height="28" fill="#07070c" />
                                 <rect x="0" y="16" width="80" height="12" fill="#141422" />
                                 <rect x="0" y="21" width="80" height="7" fill="#2c1428" />
-                                {/* Stars */}
                                 <rect x="8" y="4" width="1" height="1" fill="#e8eef5" />
                                 <rect x="19" y="7" width="1" height="1" fill="#8b9bb4" />
                                 <rect x="62" y="5" width="1" height="1" fill="#e8eef5" />
                                 <rect x="70" y="9" width="1" height="1" fill="#cc33aa" />
-                                {/* Shattered Sun */}
                                 <rect x="34" y="5" width="12" height="12" fill="#f48c25" />
                                 <rect x="36" y="7" width="8" height="8" fill="#ffd94a" />
-                                {/* Void fracture */}
                                 <rect x="39" y="4" width="2" height="5" fill="#07070c" />
                                 <rect x="37" y="9" width="4" height="2" fill="#07070c" />
                                 <rect x="40" y="11" width="3" height="6" fill="#07070c" />
                                 <rect x="32" y="10" width="2" height="2" fill="#cc33aa" />
                                 <rect x="47" y="6" width="2" height="2" fill="#7a1c4b" />
-                                {/* Citadel silhouette */}
                                 <rect x="28" y="19" width="24" height="9" fill="#07070c" />
                                 <rect x="32" y="17" width="4" height="4" fill="#232338" />
                                 <rect x="44" y="17" width="4" height="4" fill="#232338" />
                                 <rect x="39" y="21" width="2" height="4" fill="#33d6a6" />
                             </svg>
                             <div className="mt-2 text-[10px] font-bold tracking-[0.2em] text-[#ffd94a] uppercase">
-                                Year 60,057 // Shattered Sun
+                                Year 60,057 // Shattered Sun Codex
                             </div>
                         </div>
 
-                        <div className="pixel-panel p-3.5 space-y-2.5 text-[#8b9bb4]">
-                            <p className="m-0">
-                                We survived the climate collapses. We tamed the storms. We thought we were safe.
-                            </p>
-                            <p className="m-0 text-[#e8eef5] font-bold">Then, the Sun shattered.</p>
-                            <p className="m-0">
-                                A cosmic entity — a Demon of the Void — drank our star&apos;s fire, plunging us into
-                                eternal night. Now, five years later, the only illumination comes from{' '}
-                                <span className="text-[#cc33aa] font-bold">Shard Light</span>, fueled by crystals
-                                harvested from the very cracks where the demons rise.
-                            </p>
-                            <p className="m-0">
-                                The great cities have fallen. Only our subterranean fortress remains.
-                            </p>
-                            <p className="m-0">
-                                Our Shard stockpiles are depleting. The demons hunger for our light. But there is a
-                                whisper of hope: <span className="text-[#ffd94a] font-bold">Incendium</span> — an
-                                ancient power that might finally push back the darkness.
-                            </p>
+                        <div className="flex flex-col gap-2">
+                            {LORE_FRAGMENTS.map(frag => {
+                                const unlocked = unlockedIds.has(frag.id);
+                                return (
+                                    <div
+                                        key={frag.id}
+                                        className={`p-3 border-2 rounded-none ${
+                                            unlocked
+                                                ? 'bg-[#141422] border-[#33d6a6]'
+                                                : 'bg-[#07070c] border-[#232338] opacity-75'
+                                        }`}
+                                    >
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span
+                                                className={`text-[10px] font-bold uppercase tracking-[0.16em] ${
+                                                    unlocked ? 'text-[#ffd94a]' : 'text-[#5a607a]'
+                                                }`}
+                                            >
+                                                {frag.code} // {unlocked ? frag.title : 'ENCRYPTED'}
+                                            </span>
+                                            <span
+                                                className={`text-[9px] font-bold uppercase px-1.5 py-0.5 border ${
+                                                    unlocked
+                                                        ? 'border-[#33d6a6] text-[#33d6a6]'
+                                                        : 'border-[#3a3d56] text-[#5a607a]'
+                                                }`}
+                                            >
+                                                {unlocked ? 'DECODED' : 'LOCKED'}
+                                            </span>
+                                        </div>
+                                        <p className="m-0 text-[11px] leading-snug text-[#8b9bb4]">
+                                            {unlocked ? frag.body : `Unlock: ${frag.unlockHint}`}
+                                        </p>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
                 ) : (

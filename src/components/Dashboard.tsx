@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 import { BANISH_COST } from '../engine/constants';
+import { calculateGrowth } from '../engine/engine';
+import {
+    REINFORCE_HULL_GAIN,
+    REINFORCE_WOOD_COST,
+    getBastionEra,
+    getProactiveWarnings,
+} from '../engine/progression';
 import { TECH_IDS } from '../engine/types';
 import type { GameState, AllocationPolicy, DefenseStance, TechId } from '../engine/types';
 import { Allocation } from './Allocation';
@@ -18,6 +25,7 @@ interface DashboardProps {
     onResearch: (techId: TechId) => void;
     onIgnite: () => void;
     onBanish: () => void;
+    onReinforce: () => void;
     onMenu: () => void;
 }
 
@@ -62,6 +70,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     onResearch,
     onIgnite,
     onBanish,
+    onReinforce,
     onMenu,
 }) => {
     const [activeTab, setActiveTab] = useState<'GAME' | 'MAP' | 'LOG' | 'TECH'>('GAME');
@@ -74,6 +83,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const effectiveBanishCost = hasArcaneStudies ? Math.round(BANISH_COST * 0.8) : BANISH_COST;
     const banishEstimate = Math.max(5, Math.round(state.demonStrength * 0.12));
 
+    const era = getBastionEra(state);
+    const projectedGrowth = calculateGrowth(state);
+    const warnings = getProactiveWarnings(state, projectedGrowth.surplus);
+    const canReinforce =
+        !state.gameOver &&
+        state.resources.wood >= REINFORCE_WOOD_COST &&
+        state.wallHealth < state.maxWallHealth;
+
     const hasAvailableTech = TECH_IDS.some((id) => {
         const tech = state.techs[id];
         if (tech.unlocked) return false;
@@ -85,21 +102,25 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return (
         <div className="flex flex-col gap-2 flex-1 p-2 bg-[#07070c] min-h-0 font-mono">
             {/* Pixel Top Resource Header */}
-            <header className="flex justify-between items-center bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c] shrink-0 h-9 px-2 text-[0.72rem]">
-                <div className="flex items-center gap-2.5 min-w-0">
+            <header className="flex justify-between items-center bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c] shrink-0 h-9 px-2 text-[0.7rem]">
+                <div className="flex items-center gap-2 min-w-0">
                     <div className="font-bold text-[#ffd94a] tracking-wider whitespace-nowrap">
                         SOL {state.turn}
                     </div>
                     <div className="w-[2px] h-4 bg-[#3a3d56]" />
-                    <div className="text-[#33d6a6] font-bold flex items-center gap-1 tabular-nums">
+                    <div className="text-[#33d6a6] font-bold flex items-center gap-0.5 tabular-nums" title="Food">
                         <Icon icon="game-icons:wheat" className="text-sm" />
                         <span>{Math.floor(state.resources.food)}</span>
                     </div>
-                    <div className="text-[#cc33aa] font-bold flex items-center gap-1 tabular-nums">
+                    <div className="text-[#f48c25] font-bold flex items-center gap-0.5 tabular-nums" title="Timber (reinforce walls)">
+                        <Icon icon="game-icons:wood-pile" className="text-sm" />
+                        <span>{Math.floor(state.resources.wood)}</span>
+                    </div>
+                    <div className="text-[#cc33aa] font-bold flex items-center gap-0.5 tabular-nums" title="Shards">
                         <Icon icon="game-icons:crystal-shrine" className="text-sm" />
                         <span>{Math.floor(state.resources.shards)}</span>
                     </div>
-                    <div className="text-[#e8eef5] font-bold flex items-center gap-1 tabular-nums">
+                    <div className="text-[#e8eef5] font-bold flex items-center gap-0.5 tabular-nums" title="Population">
                         <Icon icon="game-icons:person" className="text-sm" />
                         <span>{Math.floor(state.population.total)}</span>
                     </div>
@@ -114,6 +135,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <Icon icon="game-icons:exit-door" className="text-sm align-middle" />
                 </button>
             </header>
+
+            {/* Era & Proactive Warning Strip */}
+            <div className="flex items-center justify-between gap-1.5 px-2 py-1 bg-[#141422] border border-[#232338] text-[0.58rem] font-bold uppercase tracking-wider shrink-0">
+                <span className="text-[#8b9bb4] whitespace-nowrap">{era}</span>
+                <div className="flex items-center gap-1 flex-wrap justify-end">
+                    {warnings.map(w => (
+                        <span
+                            key={w.id}
+                            className={`px-1 py-0.5 border leading-none ${
+                                w.color === 'red'
+                                    ? 'bg-[#7a131c] border-[#e03c28] text-[#e8eef5]'
+                                    : w.color === 'pink'
+                                      ? 'bg-[#2c1428] border-[#cc33aa] text-[#cc33aa]'
+                                      : 'bg-[#232338] border-[#f48c25] text-[#f48c25]'
+                            }`}
+                        >
+                            ! {w.label}
+                        </span>
+                    ))}
+                </div>
+            </div>
 
             {/* Pixel Tab Nav */}
             <nav className="flex gap-1.5 shrink-0">
@@ -155,9 +197,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <div className="mb-2">
                                 <div className="flex justify-between items-center text-[0.65rem] font-bold uppercase mb-1">
                                     <span className="text-[#8b9bb4]">HULL INTEGRITY</span>
-                                    <span className="text-[#e8eef5] tabular-nums">
-                                        {Math.floor(state.wallHealth)} / {state.maxWallHealth}
-                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[#e8eef5] tabular-nums">
+                                            {Math.floor(state.wallHealth)} / {state.maxWallHealth}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={onReinforce}
+                                            disabled={!canReinforce}
+                                            title={`Spend ${REINFORCE_WOOD_COST} Timber to repair +${REINFORCE_HULL_GAIN} Hull`}
+                                            className="px-1.5 py-0.5 text-[0.55rem] font-bold uppercase border border-[#f48c25] bg-[#232338] text-[#f48c25] cursor-pointer hover:bg-[#f48c25] hover:text-[#07070c] disabled:opacity-40 disabled:cursor-not-allowed"
+                                        >
+                                            +{REINFORCE_HULL_GAIN} ({REINFORCE_WOOD_COST}T)
+                                        </button>
+                                    </div>
                                 </div>
                                 <div className="flex gap-[2px] h-2.5 bg-[#07070c] p-[2px] border-2 border-[#3a3d56]">
                                     {Array.from({ length: HULL_SEGMENTS }, (_, idx) => (

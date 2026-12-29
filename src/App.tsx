@@ -7,11 +7,20 @@ import { GameOverScreen } from './components/GameOverScreen';
 import { VictoryScreen } from './components/VictoryScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { ScoresScreen } from './components/ScoresScreen';
+import { CycleEventModal } from './components/CycleEventModal';
 import { createInitialState } from './engine/constants';
 import type { AllocationPolicy, DefenseStance, Difficulty, GameState, TechId } from './engine/types';
 import { processTurn, startResearch, banishDemons, igniteCore, normalizeAllocation } from './engine/engine';
 import { audioController } from './engine/audio';
 import { saveGame, loadGame, clearSave } from './engine/persistence';
+import {
+    applyCycleEventChoice,
+    checkAndUnlockLoreForState,
+    getEventForTurn,
+    recordRunScore,
+    reinforceWallsWithWood,
+} from './engine/progression';
+import type { CycleEvent } from './engine/progression';
 import {
     initWasm,
     isWasmSimSynced,
@@ -33,6 +42,7 @@ function App() {
     const [gameState, setGameState] = useState<GameState>(() => createInitialState('VETERAN'));
     const [isShaking, setIsShaking] = useState(false);
     const [wasmReady, setWasmReady] = useState(false);
+    const [pendingEvent, setPendingEvent] = useState<CycleEvent | null>(null);
 
     const timeoutsRef = useRef<number[]>([]);
 
@@ -66,9 +76,11 @@ function App() {
 
     const handleNewGame = useCallback((difficulty: Difficulty) => {
         clearPendingTimeouts();
+        setPendingEvent(null);
         const wasmState = wasmReady ? wasmInitGame(difficulty) : null;
         const startState = wasmState ?? createInitialState(difficulty);
         setGameState(startState);
+        checkAndUnlockLoreForState(startState);
         saveGame(startState);
         setScreen('GAME');
         audioController.playStart();
@@ -76,6 +88,7 @@ function App() {
 
     const handleContinue = useCallback(() => {
         clearPendingTimeouts();
+        setPendingEvent(null);
         const saved = loadGame();
         if (saved) {
             if (!syncStateToWasm(saved)) {
@@ -109,11 +122,26 @@ function App() {
         audioController.playResearch();
     }, []);
 
+    const handleReinforce = useCallback(() => {
+        setGameState(prev => {
+            const next = reinforceWallsWithWood(prev);
+            if (next !== prev) {
+                syncStateToWasm(next);
+                saveGame(next);
+                audioController.playBuild();
+            }
+            return next;
+        });
+    }, []);
+
     const handleIgnite = useCallback(() => {
         setGameState(prev => {
             const next = (isWasmSimSynced() ? wasmIgnite(prev) : null)
                 ?? igniteCore(prev);
-            if (next !== prev) saveGame(next);
+            if (next !== prev) {
+                checkAndUnlockLoreForState(next);
+                saveGame(next);
+            }
             return next;
         });
         audioController.playStart();
@@ -123,19 +151,47 @@ function App() {
     const handleTurn = useCallback(() => {
         audioController.playTurnEnd();
         setGameState(prev => {
-            const next = (isWasmSimSynced() ? wasmProcessTurn(prev) : null)
+            const baseNext = (isWasmSimSynced() ? wasmProcessTurn(prev) : null)
                 ?? processTurn(prev, undefined, prev.stance);
+
+            // Miners also salvage Timber each turn to keep wood active as a fortification resource.
+            const timberGain = prev.population.miners;
+            const next: GameState =
+                timberGain > 0
+                    ? {
+                          ...baseNext,
+                          resources: {
+                              ...baseNext.resources,
+                              wood: baseNext.resources.wood + timberGain,
+                          },
+                      }
+                    : baseNext;
+            if (timberGain > 0) {
+                syncStateToWasm(next);
+            }
+
+            checkAndUnlockLoreForState(next);
 
             if (next.victory) {
                 audioController.playStart();
+                recordRunScore(next);
                 clearSave();
+                setPendingEvent(null);
                 scheduleTimeout(() => setScreen('VICTORY'), 2000);
             } else if (next.gameOver) {
                 audioController.playDefeat();
+                recordRunScore(next);
                 clearSave();
+                setPendingEvent(null);
                 scheduleTimeout(() => setScreen('GAMEOVER'), 2000);
             } else {
                 saveGame(next);
+                if (!next.finalStand.active) {
+                    const evt = getEventForTurn(next.turn);
+                    if (evt) {
+                        setPendingEvent(evt);
+                    }
+                }
             }
 
             if (next.wallHealth < prev.wallHealth) {
@@ -148,6 +204,19 @@ function App() {
             return next;
         });
     }, [scheduleTimeout]);
+
+    const handleEventChoice = useCallback((choiceId: 'A' | 'B') => {
+        if (!pendingEvent) return;
+        const evt = pendingEvent;
+        setPendingEvent(null);
+        audioController.playClick();
+        setGameState(prev => {
+            const next = applyCycleEventChoice(prev, evt, choiceId);
+            syncStateToWasm(next);
+            saveGame(next);
+            return next;
+        });
+    }, [pendingEvent]);
 
     const handleAllocate = useCallback((newPolicy: AllocationPolicy) => {
         const normalized = normalizeAllocation(newPolicy);
@@ -235,7 +304,16 @@ function App() {
                         onResearch={handleResearch}
                         onIgnite={handleIgnite}
                         onBanish={handleBanish}
+                        onReinforce={handleReinforce}
                         onMenu={handleReturnToMenu}
+                    />
+                )}
+
+                {screen === 'GAME' && pendingEvent && (
+                    <CycleEventModal
+                        event={pendingEvent}
+                        turn={gameState.turn}
+                        onChoose={handleEventChoice}
                     />
                 )}
             </div>
