@@ -385,6 +385,31 @@ pub extern "C" fn nf_get_hero_ready() -> u32 {
 }
 
 #[no_mangle]
+pub extern "C" fn nf_get_hero_cooldown() -> u32 {
+    with_state(|s| s.hero.cooldown)
+}
+
+#[no_mangle]
+pub extern "C" fn nf_get_gate_activity(index: u32) -> u32 {
+    with_state(|s| {
+        s.hell_gates
+            .get(index as usize)
+            .map(|g| g.activity as u32)
+            .unwrap_or(0)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn nf_get_gate_status(index: u32) -> u32 {
+    with_state(|s| {
+        s.hell_gates
+            .get(index as usize)
+            .map(|g| g.status as u32)
+            .unwrap_or(0)
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn nf_get_active_research() -> i32 {
     with_state(|s| match s.active_research_id {
         Some(id) => id.as_u32() as i32,

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { BANISH_COST, BANISH_THREAT_REDUCTION } from '../engine/constants';
+import { BANISH_COST } from '../engine/constants';
+import { TECH_IDS } from '../engine/types';
 import type { GameState, AllocationPolicy, DefenseStance, TechId } from '../engine/types';
 import { Allocation } from './Allocation';
 import { EventLog } from './EventLog';
@@ -22,16 +23,19 @@ interface DashboardProps {
 
 const HULL_SEGMENTS = 20;
 
-const NavButton: React.FC<{ active: boolean; onClick: () => void; icon: string; label: string }> = ({
+const NavButton: React.FC<{ active: boolean; onClick: () => void; icon: string; label: string; badge?: boolean; badgeTitle?: string }> = ({
     active,
     onClick,
     icon,
     label,
+    badge,
+    badgeTitle,
 }) => (
     <button
         type="button"
         onClick={onClick}
-        className={`flex-1 py-1.5 px-1 cursor-pointer font-mono font-bold uppercase text-[0.65rem] tracking-wider whitespace-nowrap flex justify-center items-center gap-1 rounded-none border-2 transition-colors ${
+        title={badge ? badgeTitle : undefined}
+        className={`relative flex-1 py-1.5 px-1 cursor-pointer font-mono font-bold uppercase text-[0.65rem] tracking-wider whitespace-nowrap flex justify-center items-center gap-1 rounded-none border-2 transition-colors ${
             active
                 ? 'bg-[#232338] text-[#33d6a6] border-[#33d6a6] shadow-[2px_2px_0_#07070c]'
                 : 'bg-[#141422] text-[#8b9bb4] border-[#3a3d56] hover:text-[#e8eef5] hover:border-[#5a607a]'
@@ -39,6 +43,14 @@ const NavButton: React.FC<{ active: boolean; onClick: () => void; icon: string; 
     >
         <Icon icon={icon} className="text-sm shrink-0" />
         <span>{label}</span>
+        {badge && (
+            <span
+                className="w-2.5 h-2.5 bg-[#ffd94a] text-[#07070c] border border-[#07070c] text-[0.55rem] leading-none font-bold flex items-center justify-center shrink-0"
+                aria-label="Research available"
+            >
+                !
+            </span>
+        )}
     </button>
 );
 
@@ -57,6 +69,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const hullRatio = state.maxWallHealth > 0 ? Math.max(0, Math.min(1, state.wallHealth / state.maxWallHealth)) : 0;
     const filledHullSegments = Math.round(hullRatio * HULL_SEGMENTS);
     const hullColor = hullRatio < 0.35 ? 'bg-[#e03c28]' : hullRatio < 0.65 ? 'bg-[#ffd94a]' : 'bg-[#33d6a6]';
+
+    const hasArcaneStudies = state.techs.ARCANE_STUDIES.unlocked;
+    const effectiveBanishCost = hasArcaneStudies ? Math.round(BANISH_COST * 0.8) : BANISH_COST;
+    const banishEstimate = Math.max(5, Math.round(state.demonStrength * 0.12));
+
+    const hasAvailableTech = TECH_IDS.some((id) => {
+        const tech = state.techs[id];
+        if (tech.unlocked) return false;
+        if (tech.prerequisite && !state.techs[tech.prerequisite].unlocked) return false;
+        return true;
+    });
+    const showTechBadge = !state.gameOver && state.activeResearchId === null && state.population.scientists > 0 && hasAvailableTech;
 
     return (
         <div className="flex flex-col gap-2 flex-1 p-2 bg-[#07070c] min-h-0 font-mono">
@@ -116,6 +140,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     onClick={() => setActiveTab('TECH')}
                     icon="game-icons:bookshelf"
                     label="TECH"
+                    badge={showTechBadge}
+                    badgeTitle="Scientists are idle — select research"
                 />
             </nav>
 
@@ -153,21 +179,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     {state.gameOver ? 'SIGNAL LOST' : 'NEXT TURN'}
                                 </button>
 
-                                <div className="text-right flex flex-col items-end min-w-0 gap-0.5">
+                                <div className="flex-1 text-right flex flex-col items-end min-w-0 gap-0.5">
                                     <div className="text-[0.68rem] font-bold uppercase text-[#e03c28] whitespace-nowrap">
                                         VOID THREAT: {state.demonStrength.toFixed(1)}
                                     </div>
-                                    <div className="text-[#8b9bb4] text-[0.58rem] truncate max-w-[180px]">
+                                    <div className="text-[#8b9bb4] text-[0.58rem] leading-tight break-words max-w-full">
                                         {state.scoutReport}
                                     </div>
                                     <button
                                         type="button"
                                         onClick={onBanish}
-                                        disabled={state.gameOver || state.resources.shards < BANISH_COST}
-                                        className="bg-[#2c1428] border-2 border-[#cc33aa] text-[#cc33aa] rounded-none px-2 py-0.5 text-[0.62rem] cursor-pointer font-bold uppercase shadow-[2px_2px_0_#07070c] hover:bg-[#cc33aa] hover:text-[#07070c] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
-                                        title={`Cost: ${BANISH_COST} Shards`}
+                                        disabled={state.gameOver || state.resources.shards < effectiveBanishCost}
+                                        className="bg-[#2c1428] border-2 border-[#cc33aa] text-[#cc33aa] rounded-none px-2 py-0.5 text-[0.62rem] cursor-pointer font-bold uppercase shadow-[2px_2px_0_#07070c] hover:bg-[#cc33aa] hover:text-[#07070c] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none whitespace-nowrap"
+                                        title={`Cost: ${effectiveBanishCost} Shards${hasArcaneStudies ? ' (Void Theory -20%)' : ''} · Est. -${banishEstimate} threat (min 5, 12%)`}
                                     >
-                                        PURGE (-{BANISH_THREAT_REDUCTION})
+                                        PURGE -{banishEstimate} ({effectiveBanishCost}S)
                                     </button>
                                 </div>
                             </div>

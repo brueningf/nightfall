@@ -13,11 +13,12 @@ pub const SOLDIER_BASE_DEFENSE: i64 = 2;
 pub const MAN_WALLS_DEFENSE_MOD_MILLI: i64 = 1_500; // 1.5
 pub const MAN_WALLS_REPAIR_MOD_MILLI: i64 = 500; // 0.5
 pub const SALLY_FORTH_DMG_MOD_MILLI: i64 = 2_000; // 2.0
-pub const SALLY_FORTH_CASUALTY_RATE_MILLI: i64 = 50; // 0.05
+pub const SALLY_FORTH_CASUALTY_RATE_MILLI: i64 = 80; // 0.08
 
 pub const BANISH_COST: i64 = 100;
 pub const BANISH_COST_ARCANE_MOD_MILLI: i64 = 800; // -20% cost with Arcane Studies
-pub const BANISH_THREAT_REDUCTION_MILLI: i64 = 2_000; // 2.0
+pub const BANISH_THREAT_REDUCTION_MILLI: i64 = 5_000; // minimum 5.0
+pub const BANISH_THREAT_PERCENT_MILLI: i64 = 120; // 12% of current demon_strength
 
 pub const IGNITION_SHARD_COST: i64 = 2_000;
 pub const FINAL_STAND_TURNS: u32 = 10;
@@ -152,14 +153,14 @@ pub fn create_initial_state(difficulty: Difficulty) -> GameState {
         population: Population {
             total_milli: 10 * SCALE,
             farmers: 4,
-            miners: 0,
-            soldiers: 0,
-            scientists: 6,
+            miners: 2,
+            soldiers: 2,
+            scientists: 2,
         },
         allocation: AllocationPolicy {
             farmers: 40,
-            miners: 5,
-            soldiers: 0,
+            miners: 20,
+            soldiers: 20,
         },
         active_research_id: None,
         research_progress_milli: [0; NUM_TECHS],

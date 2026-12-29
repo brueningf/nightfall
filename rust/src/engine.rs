@@ -6,20 +6,22 @@
 
 use crate::constants::{
     difficulty_growth_rate_milli, ARCANE_STUDIES_MOD_MILLI, BANISH_COST,
-    BANISH_COST_ARCANE_MOD_MILLI, BANISH_THREAT_REDUCTION_MILLI, BASE_MAX_WALL_HEALTH,
-    BASE_MORTALITY_MILLI, BASE_NATALITY_MILLI, BUILD_YIELD, CROP_ROTATION_MOD_MILLI,
-    FARMING_YIELD, FINAL_STAND_INITIAL_THREAT_BOOST_MILLI, FINAL_STAND_TURNS,
-    FINAL_STAND_TURN_THREAT_BOOST_MILLI, FOOD_CONSUMPTION_PER_PERSON, HEAVY_PLOW_MOD_MILLI,
-    HERO_MIGHT_PER_LEVEL, HERO_XP_PER_HOLD, HERO_XP_PER_LEVEL_MULTIPLIER, IGNITION_SHARD_COST,
-    IRON_ARMOR_MOD_MILLI, MAN_WALLS_DEFENSE_MOD_MILLI, MAN_WALLS_REPAIR_MOD_MILLI,
-    MASONRY_MOD_MILLI, OBSIDIAN_WALLS_MOD_MILLI, RESEARCH_YIELD, SALLY_FORTH_CASUALTY_RATE_MILLI,
-    SALLY_FORTH_DMG_MOD_MILLI, SHARD_YIELD_MILLI, SOLDIER_BASE_DEFENSE,
-    STARVATION_DEATH_RATE_MILLI, STEEL_WEAPONS_MOD_MILLI, SURPLUS_NATALITY_FACTOR_MILLI,
+    BANISH_COST_ARCANE_MOD_MILLI, BANISH_THREAT_PERCENT_MILLI, BANISH_THREAT_REDUCTION_MILLI,
+    BASE_MAX_WALL_HEALTH, BASE_MORTALITY_MILLI, BASE_NATALITY_MILLI, BUILD_YIELD,
+    CROP_ROTATION_MOD_MILLI, FARMING_YIELD, FINAL_STAND_INITIAL_THREAT_BOOST_MILLI,
+    FINAL_STAND_TURNS, FINAL_STAND_TURN_THREAT_BOOST_MILLI, FOOD_CONSUMPTION_PER_PERSON,
+    HEAVY_PLOW_MOD_MILLI, HERO_MIGHT_PER_LEVEL, HERO_XP_PER_HOLD, HERO_XP_PER_LEVEL_MULTIPLIER,
+    IGNITION_SHARD_COST, IRON_ARMOR_MOD_MILLI, MAN_WALLS_DEFENSE_MOD_MILLI,
+    MAN_WALLS_REPAIR_MOD_MILLI, MASONRY_MOD_MILLI, OBSIDIAN_WALLS_MOD_MILLI, RESEARCH_YIELD,
+    SALLY_FORTH_CASUALTY_RATE_MILLI, SALLY_FORTH_DMG_MOD_MILLI, SHARD_YIELD_MILLI,
+    SOLDIER_BASE_DEFENSE, STARVATION_DEATH_RATE_MILLI, STEEL_WEAPONS_MOD_MILLI,
+    SURPLUS_NATALITY_FACTOR_MILLI,
 };
 use crate::types::{
     AllocationPolicy, DefenseStance, DefenseSummary, FinalStandState, GameNotification, GameState,
-    GrowthSummary, HeroStatus, NotificationType, Population, ProductionSummary, Tech, TechId,
-    MAX_EVENT_LOG_LENGTH, MAX_NOTIFICATIONS_LENGTH, MAX_POPULATION_MILLI, NUM_TECHS, SCALE,
+    GrowthSummary, HellGateStatus, HeroStatus, NotificationType, Population, ProductionSummary,
+    Tech, TechId, MAX_EVENT_LOG_LENGTH, MAX_NOTIFICATIONS_LENGTH, MAX_POPULATION_MILLI, NUM_TECHS,
+    SCALE,
 };
 
 /// Multiply two milli-unit values and divide by `SCALE` (floor toward negative infinity for
@@ -225,8 +227,9 @@ pub fn calculate_growth(state: &GameState) -> GrowthSummary {
     let mut delta_milli =
         mul_milli(surplus_milli, natality_milli) - mul_milli(state.population.total_milli, mortality_milli);
 
-    if state.resources.food_milli <= 0 && delta_milli > 0 {
-        delta_milli = -mul_milli(state.population.total_milli, STARVATION_DEATH_RATE_MILLI);
+    let starvation_delta = -mul_milli(state.population.total_milli, STARVATION_DEATH_RATE_MILLI);
+    if state.resources.food_milli <= 0 && delta_milli > starvation_delta {
+        delta_milli = starvation_delta;
     }
 
     GrowthSummary {
@@ -283,11 +286,18 @@ pub fn banish_demons(state: &mut GameState) -> bool {
         return false;
     }
     state.resources.shards_milli -= cost_milli;
-    state.demon_strength_milli = (state.demon_strength_milli - BANISH_THREAT_REDUCTION_MILLI).max(0);
-    state.event_log = append_log(
-        &state.event_log,
-        vec![String::from("Banished the darkness using Shards! Threat reduced.")],
-    );
+    let pct_reduction = mul_milli(state.demon_strength_milli, BANISH_THREAT_PERCENT_MILLI);
+    let raw_reduction = BANISH_THREAT_REDUCTION_MILLI.max(pct_reduction);
+    let actual_reduction = raw_reduction.min(state.demon_strength_milli);
+    state.demon_strength_milli = (state.demon_strength_milli - actual_reduction).max(0);
+    let whole = actual_reduction / SCALE;
+    let tenth = (actual_reduction % SCALE) / 100;
+    let msg = if tenth > 0 {
+        format!("Banished the darkness using Shards! Threat reduced by {whole}.{tenth}.")
+    } else {
+        format!("Banished the darkness using Shards! Threat reduced by {whole}.")
+    };
+    state.event_log = append_log(&state.event_log, vec![msg]);
     true
 }
 
@@ -394,17 +404,20 @@ pub fn process_turn(state: &mut GameState) -> bool {
     // 3. Demon Attack Phase
     let attack_damage = state.demon_strength_milli / SCALE;
     let defense_summary = calculate_defense(state);
+    let soldiers_at_sortie = state.population.soldiers;
 
-    if state.stance == DefenseStance::SallyForth {
-        let sally_casualties =
-            ((state.population.soldiers as i64 * SALLY_FORTH_CASUALTY_RATE_MILLI) / SCALE).max(0);
-        if sally_casualties > 0 {
-            let next_total = (state.population.total_milli - sally_casualties * SCALE).max(0);
-            state.population = calculate_population_breakdown(next_total, allocation);
-            log.push(format!("Sally Forth cost {sally_casualties} soldiers!"));
-        }
+    if state.stance == DefenseStance::SallyForth && soldiers_at_sortie > 0 {
+        let sally_casualties = ((soldiers_at_sortie as i64 * SALLY_FORTH_CASUALTY_RATE_MILLI)
+            / SCALE)
+            .max(1)
+            .min(soldiers_at_sortie as i64);
+        let next_total = (state.population.total_milli - sally_casualties * SCALE).max(0);
+        state.population = calculate_population_breakdown(next_total, allocation);
+        log.push(format!("Sally Forth cost {sally_casualties} soldiers!"));
     }
 
+    let mut injured_this_turn = false;
+    let mut sortie_pushback_milli: i64 = 0;
     let net_damage = (attack_damage - defense_summary.total_defense).max(0);
     if net_damage > 0 {
         state.wall_health = state.wall_health.saturating_sub(net_damage as u32);
@@ -416,26 +429,48 @@ pub fn process_turn(state: &mut GameState) -> bool {
             message: format!("The walls took {net_damage} damage from the void swarm."),
             turn: state.turn,
         });
+
+        let heavy_damage_threshold = (state.max_wall_health as i64 / 5).max(15);
+        let failed_sally = state.stance == DefenseStance::SallyForth && net_damage > 0;
+        if (net_damage >= heavy_damage_threshold || failed_sally)
+            && state.hero.status == HeroStatus::Ready
+        {
+            state.hero.status = HeroStatus::Recovering;
+            state.hero.cooldown = 2;
+            injured_this_turn = true;
+            log.push(String::from("Commander wounded! Recovering for 2 cycles."));
+        }
     } else {
         log.push(String::from("Defenders held the line!"));
+        if state.stance == DefenseStance::SallyForth && soldiers_at_sortie > 0 {
+            let pushback = (soldiers_at_sortie / 2).max(1) as i64;
+            sortie_pushback_milli = pushback * SCALE;
+            log.push(format!("Sortie thinned the Void swarm by {pushback}!"));
+        }
         state.hero.xp = state.hero.xp.saturating_add(HERO_XP_PER_HOLD);
-        if state.hero.xp >= state.hero.level.saturating_mul(HERO_XP_PER_LEVEL_MULTIPLIER) {
+        while state.hero.xp >= state.hero.level.saturating_mul(HERO_XP_PER_LEVEL_MULTIPLIER) {
+            let threshold = state.hero.level.saturating_mul(HERO_XP_PER_LEVEL_MULTIPLIER);
+            state.hero.xp -= threshold;
             state.hero.level = state.hero.level.saturating_add(1);
             state.hero.might = state.hero.might.saturating_add(HERO_MIGHT_PER_LEVEL);
-            state.hero.xp = 0;
             log.push(format!("Commander leveled up to {}!", state.hero.level));
         }
     }
 
-    if state.hero.cooldown > 0 {
+    if !injured_this_turn && state.hero.cooldown > 0 {
         state.hero.cooldown -= 1;
+        if state.hero.cooldown == 0 && state.hero.status == HeroStatus::Recovering {
+            state.hero.status = HeroStatus::Ready;
+            log.push(String::from("Commander returns to the ramparts!"));
+        }
     }
 
     // 4. Update Demon Strength (difficulty-scaled compound growth)
     let growth_rate_milli = difficulty_growth_rate_milli(state.difficulty);
     let flat_growth_milli = 2 * SCALE + (state.turn as i64) * 500;
+    let base_demon_milli = (state.demon_strength_milli - sortie_pushback_milli).max(0);
     let mut demon_strength_milli = mul_milli(
-        state.demon_strength_milli + flat_growth_milli,
+        base_demon_milli + flat_growth_milli,
         SCALE + growth_rate_milli,
     );
     let max_reduction = mul_milli(demon_strength_milli, 100); // 10%
@@ -508,7 +543,46 @@ pub fn process_turn(state: &mut GameState) -> bool {
         }
     }
 
-    // 8. Update Intelligence
+    // 8. Living Hell Gates Progression
+    let threat_int = (state.demon_strength_milli / SCALE).max(0);
+    let fs_active = state.final_stand.active;
+    for gate in &mut state.hell_gates {
+        let old_status = gate.status;
+        let raw_activity = if gate.distance <= 60 {
+            10 + threat_int * 2 + if fs_active { 35 } else { 0 }
+        } else {
+            threat_int + if fs_active { 40 } else { 0 }
+        };
+        let activity = raw_activity.clamp(0, 100) as u8;
+        let new_status = if fs_active || activity >= 75 {
+            HellGateStatus::Erupting
+        } else if activity >= 25 {
+            HellGateStatus::Active
+        } else {
+            HellGateStatus::Dormant
+        };
+        gate.activity = activity;
+        gate.status = new_status;
+        if new_status != old_status {
+            match new_status {
+                HellGateStatus::Active => log.push(format!("{} has awakened (ACTIVE)!", gate.name)),
+                HellGateStatus::Erupting => log.push(format!("{} is ERUPTING!", gate.name)),
+                HellGateStatus::Dormant => {}
+            }
+        }
+    }
+
+    // 9. Gentle research reminder on turn 2
+    if state.turn == 2 && state.active_research_id.is_none() && state.population.scientists > 0 {
+        let has_researchable = TechId::ALL.iter().any(|&tid| can_start_research(state, tid));
+        if has_researchable {
+            log.push(String::from(
+                "Tip: Scientists stand idle. Choose a technology to research!",
+            ));
+        }
+    }
+
+    // 10. Update Intelligence
     let scout_min = mul_div_floor(state.demon_strength_milli, 900, SCALE * SCALE);
     let scout_max = mul_div_ceil(state.demon_strength_milli, 1_200, SCALE * SCALE);
     let scout_report = format!("Scouts report {scout_min}-{scout_max} demons gathering.");
@@ -602,11 +676,11 @@ mod tests {
         let mut s = create_initial_state(Difficulty::Veteran);
         assert_eq!(effective_banish_cost(&s), 100);
         let base_k = calculate_production(&s).knowledge_milli;
-        assert_eq!(base_k, 30_000); // 6 scientists * 5
+        assert_eq!(base_k, 10_000); // 2 scientists * 5
 
         s.techs[TechId::ArcaneStudies.index()].unlocked = true;
         assert_eq!(effective_banish_cost(&s), 80); // -20%
-        assert_eq!(calculate_production(&s).knowledge_milli, 37_500); // +25%
+        assert_eq!(calculate_production(&s).knowledge_milli, 12_500); // +25%
     }
 
     #[test]
@@ -616,7 +690,13 @@ mod tests {
         s.resources.shards_milli = 2_500 * SCALE;
         assert!(banish_demons(&mut s));
         assert_eq!(s.resources.shards_milli, 2_400 * SCALE);
-        assert_eq!(s.demon_strength_milli, 3 * SCALE);
+        assert_eq!(s.demon_strength_milli, 0); // min 5 banished from starting 5
+
+        // Verify percentage scaling at high threat (12% of 100 = 12 > min 5)
+        s.demon_strength_milli = 100 * SCALE;
+        assert!(banish_demons(&mut s));
+        assert_eq!(s.demon_strength_milli, 88 * SCALE);
+        assert!(s.event_log[0].contains("12"));
 
         assert!(ignite_core(&mut s));
         assert!(s.final_stand.active);
@@ -635,6 +715,88 @@ mod tests {
         }
         assert!(s.game_over);
         assert!(s.victory);
+    }
+
+    #[test]
+    fn starting_allocation_activates_all_roles() {
+        let s = create_initial_state(Difficulty::Veteran);
+        assert_eq!(s.allocation.farmers, 40);
+        assert_eq!(s.allocation.miners, 20);
+        assert_eq!(s.allocation.soldiers, 20);
+        assert_eq!(s.population.farmers, 4);
+        assert_eq!(s.population.miners, 2);
+        assert_eq!(s.population.soldiers, 2);
+        assert_eq!(s.population.scientists, 2);
+    }
+
+    #[test]
+    fn sally_forth_always_incurs_casualties_and_pushes_back_swarm_on_hold() {
+        let mut s = create_initial_state(Difficulty::Recruit);
+        set_stance(&mut s, DefenseStance::SallyForth);
+        s.demon_strength_milli = 10 * SCALE;
+        let initial_total = s.population.total_milli;
+        assert!(process_turn(&mut s));
+        // 2 soldiers -> max(1, floor(2 * 0.08)) = 1 casualty
+        assert!(s.event_log.iter().any(|l| l.contains("Sally Forth cost 1 soldiers!")));
+        assert!(s.event_log.iter().any(|l| l.contains("Sortie thinned the Void swarm by 1!")));
+        assert!(s.population.total_milli < initial_total + 2 * SCALE);
+    }
+
+    #[test]
+    fn hero_xp_carries_over_and_recovers_after_heavy_damage() {
+        let mut s = create_initial_state(Difficulty::Recruit);
+        s.demon_strength_milli = 0;
+        s.hero.xp = 95;
+        assert!(process_turn(&mut s));
+        assert_eq!(s.hero.level, 2);
+        assert_eq!(s.hero.might, 15);
+        assert_eq!(s.hero.xp, 5); // carryover: 95 + 10 - 100 = 5
+
+        // Trigger heavy damage (>= max(15, 100/5) = 20)
+        s.demon_strength_milli = 50 * SCALE;
+        assert!(process_turn(&mut s));
+        assert_eq!(s.hero.status, HeroStatus::Recovering);
+        assert_eq!(s.hero.cooldown, 2);
+        assert!(s.event_log.iter().any(|l| l.contains("Commander wounded!")));
+
+        // Next turn: cooldown 2 -> 1, still recovering
+        s.demon_strength_milli = 0;
+        assert!(process_turn(&mut s));
+        assert_eq!(s.hero.status, HeroStatus::Recovering);
+        assert_eq!(s.hero.cooldown, 1);
+
+        // Following turn: cooldown 1 -> 0, ready again
+        assert!(process_turn(&mut s));
+        assert_eq!(s.hero.status, HeroStatus::Ready);
+        assert_eq!(s.hero.cooldown, 0);
+        assert!(s.event_log.iter().any(|l| l.contains("Commander returns to the ramparts!")));
+    }
+
+    #[test]
+    fn starvation_enforces_minimum_death_rate_even_when_declining() {
+        let mut s = create_initial_state(Difficulty::Recruit);
+        s.resources.food_milli = 0;
+        set_allocation(&mut s, 0, 0, 100); // 0 farmers -> natural delta is -0.5 (5%)
+        let g = calculate_growth(&s);
+        // Should be clamped down to at most -10% (-1.0)
+        assert!(g.delta_milli <= -SCALE, "expected <= -1000, got {}", g.delta_milli);
+    }
+
+    #[test]
+    fn hell_gates_progress_with_threat_and_final_stand() {
+        let mut s = create_initial_state(Difficulty::Commander);
+        s.demon_strength_milli = 10 * SCALE;
+        s.wall_health = 10_000;
+        s.max_wall_health = 10_000;
+        assert!(process_turn(&mut s));
+        assert_eq!(s.hell_gates[0].status, HellGateStatus::Active);
+        assert!(s.event_log.iter().any(|l| l.contains("Gate of Cinders has awakened")));
+
+        s.final_stand.active = true;
+        s.final_stand.turns_remaining = 5;
+        assert!(process_turn(&mut s));
+        assert_eq!(s.hell_gates[0].status, HellGateStatus::Erupting);
+        assert_eq!(s.hell_gates[1].status, HellGateStatus::Erupting);
     }
 
     #[test]

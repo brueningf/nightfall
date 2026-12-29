@@ -134,8 +134,18 @@ describe('Engine Unit Tests', () => {
         };
         const after = banishDemons(rich);
         assert.equal(after.resources.shards, 10);
-        assert.equal(after.demonStrength, 5 - BANISH_THREAT_REDUCTION);
+        assert.equal(after.demonStrength, Math.max(0, 5 - BANISH_THREAT_REDUCTION));
         assertGameStateInvariants(after);
+
+        const highThreat: GameState = {
+            ...poor,
+            resources: { ...poor.resources, shards: BANISH_COST },
+            demonStrength: 100,
+        };
+        const afterHigh = banishDemons(highThreat);
+        assert.equal(afterHigh.demonStrength, 88);
+        assert.ok(afterHigh.eventLog[0]?.includes('12'));
+        assertGameStateInvariants(afterHigh);
 
         const ended = banishDemons({ ...rich, gameOver: true });
         assert.equal(ended.resources.shards, rich.resources.shards);
@@ -222,16 +232,89 @@ describe('Engine Unit Tests', () => {
         assertGameStateInvariants(next);
     });
 
-    it('levels up the commander hero when holding the line', () => {
+    it('levels up the commander hero with XP carryover when holding the line', () => {
         const state: GameState = {
             ...createInitialState('RECRUIT'),
             demonStrength: 0,
-            hero: { level: 1, xp: 90, might: 10, status: 'READY', cooldown: 0 },
+            hero: { level: 1, xp: 95, might: 10, status: 'READY', cooldown: 0 },
         };
         const next = processTurn(state);
         assert.equal(next.hero.level, 2);
         assert.equal(next.hero.might, 15);
-        assert.equal(next.hero.xp, 0);
+        assert.equal(next.hero.xp, 5);
         assertGameStateInvariants(next);
+    });
+
+    it('starts with 40/20/20 allocation activating every role on turn 1', () => {
+        const state = createInitialState('VETERAN');
+        assert.deepEqual(state.allocation, { farmers: 40, miners: 20, soldiers: 20 });
+        assert.equal(state.population.farmers, 4);
+        assert.equal(state.population.miners, 2);
+        assert.equal(state.population.soldiers, 2);
+        assert.equal(state.population.scientists, 2);
+    });
+
+    it('incurs SALLY_FORTH casualties for small squads and pushes back swarm on hold', () => {
+        const state: GameState = {
+            ...createInitialState('RECRUIT'),
+            stance: 'SALLY_FORTH',
+            demonStrength: 10,
+        };
+        const next = processTurn(state);
+        assert.ok(next.eventLog.some(l => l.includes('Sally Forth cost 1 soldiers!')));
+        assert.ok(next.eventLog.some(l => l.includes('Sortie thinned the Void swarm by 1!')));
+        assertGameStateInvariants(next);
+    });
+
+    it('injures hero on heavy damage and recovers after 2 cycles', () => {
+        let state: GameState = {
+            ...createInitialState('RECRUIT'),
+            demonStrength: 50,
+        };
+        state = processTurn(state);
+        assert.equal(state.hero.status, 'RECOVERING');
+        assert.equal(state.hero.cooldown, 2);
+        assert.ok(state.eventLog.some(l => l.includes('Commander wounded!')));
+
+        state = processTurn({ ...state, demonStrength: 0 });
+        assert.equal(state.hero.status, 'RECOVERING');
+        assert.equal(state.hero.cooldown, 1);
+
+        state = processTurn({ ...state, demonStrength: 0 });
+        assert.equal(state.hero.status, 'READY');
+        assert.equal(state.hero.cooldown, 0);
+        assert.ok(state.eventLog.some(l => l.includes('Commander returns to the ramparts!')));
+        assertGameStateInvariants(state);
+    });
+
+    it('enforces starvation death rate even when population is already declining', () => {
+        const starving: GameState = {
+            ...createInitialState('RECRUIT'),
+            resources: { food: 0, wood: 0, shards: 0 },
+            allocation: { farmers: 0, miners: 0, soldiers: 100 },
+            population: calculatePopulationBreakdown(10, { farmers: 0, miners: 0, soldiers: 100 }),
+        };
+        const g = calculateGrowth(starving);
+        assert.ok(g.delta <= -1, `expected <= -1, got ${g.delta}`);
+    });
+
+    it('progresses hell gates with threat and final stand', () => {
+        let state: GameState = {
+            ...createInitialState('COMMANDER'),
+            demonStrength: 10,
+            wallHealth: 10000,
+            maxWallHealth: 10000,
+        };
+        state = processTurn(state);
+        assert.equal(state.hellGates[0]?.status, 'ACTIVE');
+        assert.ok(state.eventLog.some(l => l.includes('Gate of Cinders has awakened')));
+
+        state = processTurn({
+            ...state,
+            finalStand: { active: true, turnsRemaining: 5 },
+        });
+        assert.equal(state.hellGates[0]?.status, 'ERUPTING');
+        assert.equal(state.hellGates[1]?.status, 'ERUPTING');
+        assertGameStateInvariants(state);
     });
 });

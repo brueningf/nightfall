@@ -14,6 +14,7 @@ const XP_SEGMENTS = 10;
 interface StanceOption {
     stance: DefenseStance;
     label: string;
+    hint: string;
     title: string;
     icon: string;
     activeBg: string;
@@ -25,6 +26,7 @@ const STANCES: readonly StanceOption[] = [
     {
         stance: 'STANDARD',
         label: 'DEFEND',
+        hint: '1.0× DEF',
         title: 'Standard Defense',
         icon: 'game-icons:shield',
         activeBg: 'bg-[#1e6b4f]',
@@ -34,6 +36,7 @@ const STANCES: readonly StanceOption[] = [
     {
         stance: 'MAN_THE_WALLS',
         label: 'FORTIFY',
+        hint: '1.5× DEF / ½ REP',
         title: 'Man the Walls (+Def, -Repair)',
         icon: 'game-icons:tower-flag',
         activeBg: 'bg-[#232338]',
@@ -43,6 +46,7 @@ const STANCES: readonly StanceOption[] = [
     {
         stance: 'SALLY_FORTH',
         label: 'SALLY',
+        hint: '2.0× DEF / -SOL',
         title: 'Sally Forth (2x Dmg, Risk Deaths)',
         icon: 'game-icons:crossed-swords',
         activeBg: 'bg-[#7a131c]',
@@ -60,7 +64,7 @@ export const DefenseControls: React.FC<DefenseControlsProps> = ({ currentStance,
     return (
         <div className="flex flex-col gap-1.5 p-2 bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c]">
             <div className="flex gap-1.5">
-                {STANCES.map(({ stance, label, title, icon, activeBg, activeBorder, activeText }) => {
+                {STANCES.map(({ stance, label, hint, title, icon, activeBg, activeBorder, activeText }) => {
                     const active = currentStance === stance;
                     return (
                         <button
@@ -68,14 +72,23 @@ export const DefenseControls: React.FC<DefenseControlsProps> = ({ currentStance,
                             type="button"
                             onClick={() => onSetStance(stance)}
                             title={title}
-                            className={`flex-1 py-1.5 px-1.5 border-2 rounded-none cursor-pointer font-mono text-[0.65rem] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-colors ${
+                            className={`flex-1 py-1.5 px-1 border-2 rounded-none cursor-pointer font-mono uppercase flex flex-col items-center justify-center gap-0.5 transition-colors ${
                                 active
                                     ? `${activeBg} ${activeBorder} ${activeText} shadow-[2px_2px_0_#07070c]`
                                     : 'bg-[#07070c] border-[#3a3d56] text-[#8b9bb4] hover:border-[#5a607a] hover:text-[#e8eef5]'
                             }`}
                         >
-                            <Icon icon={icon} className="text-sm shrink-0" />
-                            <span>{label}</span>
+                            <span className="text-[0.65rem] font-bold tracking-wider flex items-center gap-1 leading-none">
+                                <Icon icon={icon} className="text-sm shrink-0" />
+                                <span>{label}</span>
+                            </span>
+                            <span
+                                className={`text-[0.52rem] font-bold tracking-tight leading-none whitespace-nowrap ${
+                                    active ? 'text-[#e8eef5]' : 'text-[#5a607a]'
+                                }`}
+                            >
+                                {hint}
+                            </span>
                         </button>
                     );
                 })}
@@ -99,9 +112,16 @@ export const DefenseControls: React.FC<DefenseControlsProps> = ({ currentStance,
                     ))}
                 </div>
 
-                <span className={`font-bold uppercase shrink-0 ${isReady ? 'text-[#33d6a6]' : 'text-[#f48c25]'}`}>
-                    {isReady ? `MIGHT +${hero.might}` : `WAIT ${hero.cooldown}D`}
-                </span>
+                {isReady ? (
+                    <span className="font-bold uppercase shrink-0 text-[#33d6a6]">
+                        MIGHT +{hero.might}
+                    </span>
+                ) : (
+                    <span className="font-bold uppercase shrink-0 flex items-center gap-1 text-[0.6rem]">
+                        <span className="text-[#e03c28]">WOUNDED ({hero.cooldown}T)</span>
+                        <span className="text-[#f48c25]">MIGHT OFF</span>
+                    </span>
+                )}
             </div>
         </div>
     );

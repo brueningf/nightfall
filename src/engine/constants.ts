@@ -10,10 +10,11 @@ export const SOLDIER_BASE_DEFENSE = 2;
 export const MAN_WALLS_DEFENSE_MOD = 1.5;
 export const MAN_WALLS_REPAIR_MOD = 0.5;
 export const SALLY_FORTH_DMG_MOD = 2.0;
-export const SALLY_FORTH_CASUALTY_RATE = 0.05;
+export const SALLY_FORTH_CASUALTY_RATE = 0.08;
 
 export const BANISH_COST = 100;
-export const BANISH_THREAT_REDUCTION = 2;
+export const BANISH_THREAT_REDUCTION = 5;
+export const BANISH_THREAT_PERCENT = 0.12;
 
 export const IGNITION_SHARD_COST = 2000;
 export const FINAL_STAND_TURNS = 10;
@@ -149,14 +150,14 @@ export function createInitialState(difficulty: Difficulty = 'VETERAN'): GameStat
         population: {
             total: 10,
             farmers: 4,
-            miners: 0,
-            soldiers: 0,
-            scientists: 6,
+            miners: 2,
+            soldiers: 2,
+            scientists: 2,
         },
         allocation: {
             farmers: 40,
-            miners: 5,
-            soldiers: 0,
+            miners: 20,
+            soldiers: 20,
         },
         activeResearchId: null,
         researchProgress: createInitialResearchProgress(),

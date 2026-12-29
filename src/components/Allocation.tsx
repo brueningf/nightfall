@@ -18,6 +18,7 @@ interface AllocationProps {
 interface ControlRowProps {
     label: React.ReactNode;
     role: keyof AllocationPolicy;
+    roleHint: string;
     percentage: number;
     onAdjust: (role: keyof AllocationPolicy, change: number) => void;
     isProcessing: boolean;
@@ -25,6 +26,7 @@ interface ControlRowProps {
     stat: string;
     statColor: string;
     accentBorder: string;
+    hintColor?: string;
 }
 
 const GROWTH_SEGMENTS = 12;
@@ -32,6 +34,7 @@ const GROWTH_SEGMENTS = 12;
 const ControlRow: React.FC<ControlRowProps> = ({
     label,
     role,
+    roleHint,
     percentage,
     onAdjust,
     isProcessing,
@@ -39,16 +42,22 @@ const ControlRow: React.FC<ControlRowProps> = ({
     stat,
     statColor,
     accentBorder,
+    hintColor = 'text-[#8b9bb4]',
 }) => (
     <div
         className={`bg-[#07070c] p-1.5 border-2 ${accentBorder} rounded-none h-full flex flex-col justify-between gap-1`}
-        title={stat}
+        title={`${roleHint} (${stat})`}
     >
-        <div className="flex justify-between items-center gap-1">
-            <span className="text-[0.65rem] font-mono text-[#e8eef5] font-bold flex items-center gap-1 whitespace-nowrap uppercase">
-                {label}
+        <div className="flex flex-col gap-0.5">
+            <div className="flex justify-between items-center gap-1">
+                <span className="text-[0.65rem] font-mono text-[#e8eef5] font-bold flex items-center gap-1 whitespace-nowrap uppercase leading-none">
+                    {label}
+                </span>
+                <span className={`text-[0.6rem] font-mono font-bold leading-none ${statColor}`}>{stat}</span>
+            </div>
+            <span className={`text-[0.52rem] font-mono uppercase leading-none tracking-tight ${hintColor}`}>
+                {roleHint}
             </span>
-            <span className={`text-[0.6rem] font-mono font-bold ${statColor}`}>{stat}</span>
         </div>
         <div className="flex items-center justify-between gap-1 bg-[#141422] border border-[#232338] p-0.5 h-7">
             <button
@@ -99,6 +108,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
     const foodRatio = Math.max(0, Math.min(1.5, growth.foodProduced / maxConsumed));
     const filledGrowthSegments = Math.max(0, Math.min(GROWTH_SEGMENTS, Math.round((foodRatio / 1.5) * GROWTH_SEGMENTS)));
     const growthHealthy = growth.delta >= 0;
+    const foodWarning = growth.delta < 0 || state.resources.food <= 0;
 
     const handleChange = (role: keyof AllocationPolicy, change: number) => {
         const next = allocation[role] + change;
@@ -122,7 +132,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                 {/* 4-role pixel bar */}
                 <div className="h-2 w-full bg-[#07070c] border border-[#3a3d56] flex overflow-hidden">
                     <div style={{ width: `${allocation.farmers}%` }} className="bg-[#33d6a6]" title="Food" />
-                    <div style={{ width: `${allocation.miners}%` }} className="bg-[#cc33aa]" title="Shards" />
+                    <div style={{ width: `${allocation.miners}%` }} className="bg-[#cc33aa]" title="Shards / Repair" />
                     <div style={{ width: `${allocation.soldiers}%` }} className="bg-[#e03c28]" title="Guard" />
                     <div style={{ width: `${scientistPercentage}%` }} className="bg-[#ffd94a]" title="Tech" />
                 </div>
@@ -138,7 +148,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                                     idx < filledGrowthSegments
                                         ? growthHealthy
                                             ? 'bg-[#33d6a6]'
-                                            : 'bg-[#f48c25]'
+                                            : 'bg-[#e03c28]'
                                         : 'bg-[#232338]'
                                 }`}
                             />
@@ -154,18 +164,20 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                 <ControlRow
                     label={
                         <>
-                            <Icon icon="game-icons:wheat" color="#33d6a6" className="text-sm shrink-0" />
-                            <span>FOOD</span>
+                            <Icon icon="game-icons:wheat" color={foodWarning ? '#e03c28' : '#33d6a6'} className="text-sm shrink-0" />
+                            <span className={foodWarning ? 'text-[#e03c28]' : ''}>FOOD</span>
                         </>
                     }
                     role="farmers"
+                    roleHint={foodWarning ? '+food · low' : '+food'}
+                    hintColor={foodWarning ? 'text-[#e03c28] font-bold' : 'text-[#8b9bb4]'}
                     percentage={allocation.farmers}
                     onAdjust={handleChange}
                     isProcessing={isProcessing}
                     canIncrease={totalAllocated < 100}
                     stat={farmerStat}
-                    statColor={growthHealthy ? 'text-[#33d6a6]' : 'text-[#e03c28]'}
-                    accentBorder="border-[#1e6b4f]"
+                    statColor={foodWarning ? 'text-[#e03c28]' : 'text-[#33d6a6]'}
+                    accentBorder={foodWarning ? 'border-[#e03c28]' : 'border-[#1e6b4f]'}
                 />
                 <ControlRow
                     label={
@@ -175,6 +187,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                         </>
                     }
                     role="miners"
+                    roleHint="+shards / +repair"
                     percentage={allocation.miners}
                     onAdjust={handleChange}
                     isProcessing={isProcessing}
@@ -191,6 +204,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                         </>
                     }
                     role="soldiers"
+                    roleHint="DEF"
                     percentage={allocation.soldiers}
                     onAdjust={handleChange}
                     isProcessing={isProcessing}
@@ -203,14 +217,19 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                 {/* TECH card aligned identically to the 3 adjustable cards */}
                 <div
                     className="bg-[#07070c] p-1.5 border-2 border-[#ffd94a] rounded-none h-full flex flex-col justify-between gap-1"
-                    title={scientistStat}
+                    title={`+sci (${scientistStat})`}
                 >
-                    <div className="flex justify-between items-center gap-1">
-                        <span className="text-[0.65rem] font-mono text-[#e8eef5] font-bold flex items-center gap-1 whitespace-nowrap uppercase">
-                            <Icon icon="game-icons:microscope" color="#ffd94a" className="text-sm shrink-0" />
-                            <span>TECH</span>
+                    <div className="flex flex-col gap-0.5">
+                        <div className="flex justify-between items-center gap-1">
+                            <span className="text-[0.65rem] font-mono text-[#e8eef5] font-bold flex items-center gap-1 whitespace-nowrap uppercase leading-none">
+                                <Icon icon="game-icons:microscope" color="#ffd94a" className="text-sm shrink-0" />
+                                <span>TECH</span>
+                            </span>
+                            <span className="text-[0.6rem] font-mono font-bold text-[#ffd94a] leading-none">{scientistStat}</span>
+                        </div>
+                        <span className="text-[0.52rem] font-mono uppercase leading-none tracking-tight text-[#8b9bb4]">
+                            +sci
                         </span>
-                        <span className="text-[0.6rem] font-mono font-bold text-[#ffd94a]">{scientistStat}</span>
                     </div>
                     <div className="flex items-center justify-between gap-1 bg-[#141422] border border-[#232338] p-0.5 h-7">
                         <div className="w-6 h-5 flex items-center justify-center text-[0.55rem] font-mono font-bold text-[#5a607a]">

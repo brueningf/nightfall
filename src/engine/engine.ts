@@ -1,5 +1,6 @@
 import {
     BANISH_COST,
+    BANISH_THREAT_PERCENT,
     BANISH_THREAT_REDUCTION,
     BASE_MORTALITY,
     BASE_NATALITY,
@@ -31,6 +32,8 @@ import type {
     GameNotification,
     GameState,
     GrowthSummary,
+    HellGate,
+    HellGateStatus,
     Population,
     ProductionSummary,
     TechId,
@@ -165,8 +168,9 @@ export function calculateGrowth(
     const mortality = BASE_MORTALITY;
 
     let delta = surplus * natality - state.population.total * mortality;
-    if (state.resources.food <= 0 && delta > 0) {
-        delta = -state.population.total * STARVATION_DEATH_RATE;
+    const starvationDelta = -state.population.total * STARVATION_DEATH_RATE;
+    if (state.resources.food <= 0 && delta > starvationDelta) {
+        delta = starvationDelta;
     }
 
     return {
@@ -208,14 +212,25 @@ export function banishDemons(currentState: GameState): GameState {
     if (currentState.gameOver) return currentState;
     if (currentState.resources.shards < BANISH_COST) return currentState;
 
+    const rawReduction = Math.max(
+        BANISH_THREAT_REDUCTION,
+        currentState.demonStrength * BANISH_THREAT_PERCENT,
+    );
+    const actualReduction = Math.min(currentState.demonStrength, rawReduction);
+    const formatted = Number.isInteger(actualReduction)
+        ? actualReduction.toFixed(0)
+        : actualReduction.toFixed(1);
+
     return {
         ...currentState,
         resources: {
             ...currentState.resources,
             shards: currentState.resources.shards - BANISH_COST,
         },
-        demonStrength: Math.max(0, currentState.demonStrength - BANISH_THREAT_REDUCTION),
-        eventLog: appendLog(currentState.eventLog, ['Banished the darkness using Shards! Threat reduced.']),
+        demonStrength: Math.max(0, currentState.demonStrength - actualReduction),
+        eventLog: appendLog(currentState.eventLog, [
+            `Banished the darkness using Shards! Threat reduced by ${formatted}.`,
+        ]),
     };
 }
 
@@ -320,18 +335,22 @@ export function processTurn(
         stance,
     });
 
-    if (stance === 'SALLY_FORTH') {
-        const sallyCasualties = Math.floor(population.soldiers * SALLY_FORTH_CASUALTY_RATE);
-        if (sallyCasualties > 0) {
-            population = calculatePopulationBreakdown(
-                Math.max(0, population.total - sallyCasualties),
-                allocation,
-            );
-            log.push(`Sally Forth cost ${sallyCasualties} soldiers!`);
-        }
+    const soldiersAtSortie = population.soldiers;
+    if (stance === 'SALLY_FORTH' && soldiersAtSortie > 0) {
+        const sallyCasualties = Math.min(
+            soldiersAtSortie,
+            Math.max(1, Math.floor(soldiersAtSortie * SALLY_FORTH_CASUALTY_RATE)),
+        );
+        population = calculatePopulationBreakdown(
+            Math.max(0, population.total - sallyCasualties),
+            allocation,
+        );
+        log.push(`Sally Forth cost ${sallyCasualties} soldiers!`);
     }
 
     let hero = currentState.hero;
+    let injuredThisTurn = false;
+    let sortiePushback = 0;
     const netDamage = Math.max(0, attackDamage - defenseSummary.totalDefense);
     if (netDamage > 0) {
         wallHealth = Math.max(0, wallHealth - netDamage);
@@ -343,28 +362,47 @@ export function processTurn(
             message: `The walls took ${netDamage} damage from the void swarm.`,
             turn: currentState.turn,
         });
+
+        const heavyDamageThreshold = Math.max(15, Math.floor(currentState.maxWallHealth / 5));
+        const failedSally = stance === 'SALLY_FORTH' && netDamage > 0;
+        if ((netDamage >= heavyDamageThreshold || failedSally) && hero.status === 'READY') {
+            hero = { ...hero, status: 'RECOVERING', cooldown: 2 };
+            injuredThisTurn = true;
+            log.push('Commander wounded! Recovering for 2 cycles.');
+        }
     } else {
         log.push('Defenders held the line!');
+        if (stance === 'SALLY_FORTH' && soldiersAtSortie > 0) {
+            sortiePushback = Math.max(1, Math.floor(soldiersAtSortie / 2));
+            log.push(`Sortie thinned the Void swarm by ${sortiePushback}!`);
+        }
         let xp = hero.xp + HERO_XP_PER_HOLD;
         let level = hero.level;
         let might = hero.might;
-        if (xp >= level * HERO_XP_PER_LEVEL_MULTIPLIER) {
+        while (xp >= level * HERO_XP_PER_LEVEL_MULTIPLIER) {
+            xp -= level * HERO_XP_PER_LEVEL_MULTIPLIER;
             level += 1;
             might += HERO_MIGHT_PER_LEVEL;
-            xp = 0;
             log.push(`Commander leveled up to ${level}!`);
         }
         hero = { ...hero, level, xp, might };
     }
 
-    if (hero.cooldown > 0) {
-        hero = { ...hero, cooldown: hero.cooldown - 1 };
+    if (!injuredThisTurn && hero.cooldown > 0) {
+        const nextCooldown = hero.cooldown - 1;
+        if (nextCooldown === 0 && hero.status === 'RECOVERING') {
+            hero = { ...hero, cooldown: 0, status: 'READY' };
+            log.push('Commander returns to the ramparts!');
+        } else {
+            hero = { ...hero, cooldown: nextCooldown };
+        }
     }
 
     // 4. Update Demon Strength (difficulty-scaled compound growth)
     const growthRate = DIFFICULTY_GROWTH_RATES[currentState.difficulty];
     const flatGrowth = 2 + currentState.turn * 0.5;
-    let demonStrength = (currentState.demonStrength + flatGrowth) * (1 + growthRate);
+    const baseDemonStrength = Math.max(0, currentState.demonStrength - sortiePushback);
+    let demonStrength = (baseDemonStrength + flatGrowth) * (1 + growthRate);
     const reduction = Math.min(demonStrength * 0.1, population.scientists * 0.005);
     demonStrength = Math.max(0, demonStrength - reduction);
 
@@ -426,7 +464,39 @@ export function processTurn(
         }
     }
 
-    // 8. Update Intelligence
+    // 8. Living Hell Gates Progression
+    const threatInt = Math.max(0, Math.floor(demonStrength));
+    const fsActive = finalStand.active;
+    const hellGates: HellGate[] = currentState.hellGates.map(gate => {
+        const rawActivity = gate.distance <= 60
+            ? 10 + threatInt * 2 + (fsActive ? 35 : 0)
+            : threatInt + (fsActive ? 40 : 0);
+        const activity = clamp(rawActivity, 0, 100);
+        let status: HellGateStatus = 'DORMANT';
+        if (fsActive || activity >= 75) {
+            status = 'ERUPTING';
+        } else if (activity >= 25) {
+            status = 'ACTIVE';
+        }
+        if (status !== gate.status) {
+            if (status === 'ACTIVE') log.push(`${gate.name} has awakened (ACTIVE)!`);
+            if (status === 'ERUPTING') log.push(`${gate.name} is ERUPTING!`);
+        }
+        return { ...gate, activity, status };
+    });
+
+    // 9. Gentle research reminder on turn 2
+    if (currentState.turn === 2 && activeResearchId === null && population.scientists > 0) {
+        const hasResearchable = (Object.keys(techs) as TechId[]).some(tid => {
+            const t = techs[tid];
+            return !t.unlocked && (!t.prerequisite || techs[t.prerequisite].unlocked);
+        });
+        if (hasResearchable) {
+            log.push('Tip: Scientists stand idle. Choose a technology to research!');
+        }
+    }
+
+    // 10. Update Intelligence
     const scoutMin = Math.floor(demonStrength * 0.9);
     const scoutMax = Math.ceil(demonStrength * 1.2);
     const scoutReport = `Scouts report ${scoutMin}-${scoutMax} demons gathering.`;
@@ -445,6 +515,7 @@ export function processTurn(
         population,
         activeResearchId,
         researchProgress,
+        hellGates,
         techs,
         hero,
         wallHealth,
