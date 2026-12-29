@@ -34,7 +34,7 @@ export const FarmerIcon = ({ count = 1, className = "" }: { count?: number, clas
     );
 };
 
-export const HeroIcon = ({ className = "" }: { level?: number, className?: string }) => (
+export const HeroIcon = ({ className = "" }: { className?: string }) => (
     <Icon
         icon="game-icons:power-armor"
         className={`icon-hero ${className}`}

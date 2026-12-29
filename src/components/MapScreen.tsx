@@ -13,7 +13,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ state }) => {
             <div className="absolute inset-0 opacity-20 pointer-events-none"
                 style={{
                     backgroundImage: `
-                        radial-gradient(circle at theme('spacing.1/2') 100%, transparent 69%, #00ccff 70%, transparent 71%),
+                        radial-gradient(circle at 50% 100%, transparent 69%, #00ccff 70%, transparent 71%),
                         radial-gradient(circle at 50% 100%, transparent 49%, #00ccff 50%, transparent 51%),
                         linear-gradient(rgba(0, 204, 255, 0.1) 1px, transparent 1px),
                         linear-gradient(90deg, rgba(0, 204, 255, 0.1) 1px, transparent 1px)
