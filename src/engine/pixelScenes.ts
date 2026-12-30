@@ -5,7 +5,7 @@ export const SCENE_HEIGHT = 180;
 
 export type SceneMode = 'bastion' | 'crew' | 'scanner' | 'gate' | 'forge' | 'archives';
 
-/** Exact 16-color NightFall palette matching rust/src/pixel_art.rs */
+/** Exact 16-color NightFall palette. */
 export const P = {
     VOID: '#07070c',
     INDIGO: '#141422',
