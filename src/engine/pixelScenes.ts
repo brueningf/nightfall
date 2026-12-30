@@ -551,20 +551,20 @@ export function renderBastionScene(ctx: CanvasRenderingContext2D, state: GameSta
     px(ctx, 288, 128, P.ORANGE, 18, 4);
     px(ctx, 290, 124, P.RED, 14, 4);
 
-    // === OUTLINED ANIMATED WORKERS (exact 1:1 grid!) ===
-    const farmers = Math.min(3, state.population.farmers);
+    // === OUTLINED ANIMATED WORKERS (exact 1:1 grid, whole numbers only!) ===
+    const farmers = Math.max(0, Math.min(3, Math.floor(state.population.farmers)));
     for (let i = 0; i < farmers; i++) {
         const baseX = 24 + i * 24;
         const drift = ((frame >> 2) + i * 2) % 8;
         drawCharacter(ctx, baseX + (drift < 4 ? drift : 8 - drift), 166, 'farmer', frame + i, true, drift < 4, 1);
     }
 
-    const miners = Math.min(2, state.population.miners);
+    const miners = Math.max(0, Math.min(2, Math.floor(state.population.miners)));
     for (let i = 0; i < miners; i++) {
         drawCharacter(ctx, 248 + i * 26, 166 - i * 4, 'miner', frame + i * 2, false, false, 1);
     }
 
-    const soldiers = Math.max(1, Math.min(3, state.population.soldiers));
+    const soldiers = Math.max(0, Math.min(3, Math.floor(state.population.soldiers)));
     for (let i = 0; i < soldiers; i++) {
         const sx = 112 + ((frame * 2 + i * 32) % 94);
         drawCharacter(ctx, sx, 98, 'soldier', frame + i, true, true, 1);
@@ -574,7 +574,7 @@ export function renderBastionScene(ctx: CanvasRenderingContext2D, state: GameSta
         drawCharacter(ctx, 160, 138, 'soldier', frame, false, true, 1);
     }
 
-    const scientists = Math.min(2, state.population.scientists);
+    const scientists = Math.max(0, Math.min(2, Math.floor(state.population.scientists)));
     for (let i = 0; i < scientists; i++) {
         drawCharacter(ctx, 144 + i * 32, 164, 'scientist', frame + i, false, i === 0, 1);
     }
@@ -837,7 +837,7 @@ export function renderForgeScene(ctx: CanvasRenderingContext2D, state: GameState
     px(ctx, 112, 120, P.STONE_MID, 96, 8);
     px(ctx, 96, 128, P.INDIGO, 128, 24);
 
-    const sciCount = Math.max(2, Math.min(4, state.population.scientists));
+    const sciCount = Math.max(0, Math.min(4, Math.floor(state.population.scientists)));
     for (let i = 0; i < sciCount; i++) {
         const sx = 64 + i * 64 + ((frame >> 2) & 7);
         drawCharacter(ctx, sx, 162, 'scientist', frame + i, true, i < 2, 2);
@@ -928,7 +928,7 @@ export function renderCrewScene(ctx: CanvasRenderingContext2D, state: GameState,
         px(ctx, tx + 2 + sway, 118, P.CYAN, 2, 8);
         px(ctx, tx + 6 - sway, 120, P.GREEN, 2, 6);
     }
-    const farmerCount = Math.min(2, state.population.farmers);
+    const farmerCount = Math.max(0, Math.min(2, Math.floor(state.population.farmers)));
     for (let i = 0; i < farmerCount; i++) {
         drawCharacter(ctx, 24 + i * 32 + ((frame >> 2) % 6), 152, 'farmer', frame + i, true, i === 0, 2);
     }
@@ -949,7 +949,7 @@ export function renderCrewScene(ctx: CanvasRenderingContext2D, state: GameState,
     px(ctx, cartX + 9, 134, P.GOLD, 4, 4);
     px(ctx, cartX + 2, 148, P.STONE_MID, 3, 3);
     px(ctx, cartX + 11, 148, P.STONE_MID, 3, 3);
-    const minerCount = Math.min(2, state.population.miners);
+    const minerCount = Math.max(0, Math.min(2, Math.floor(state.population.miners)));
     for (let i = 0; i < minerCount; i++) {
         drawCharacter(ctx, 114 + i * 26, 152, 'miner', frame + i * 2, false, false, 2);
     }
@@ -969,7 +969,7 @@ export function renderCrewScene(ctx: CanvasRenderingContext2D, state: GameState,
     px(ctx, 174, 114, P.STONE_MID, 8, 12);
     px(ctx, 174, 106 - (frame & 2), (frame & 1) === 0 ? P.GOLD : P.ORANGE, 8, 8);
     px(ctx, 176, 98 - ((frame * 2) % 10), P.ORANGE, 2, 2);
-    const soldierCount = Math.min(2, state.population.soldiers);
+    const soldierCount = Math.max(0, Math.min(2, Math.floor(state.population.soldiers)));
     for (let i = 0; i < soldierCount; i++) {
         drawCharacter(ctx, 186 + i * 28 + ((frame >> 2) % 6), 152, 'soldier', frame + i, true, true, 2);
     }
@@ -989,7 +989,7 @@ export function renderCrewScene(ctx: CanvasRenderingContext2D, state: GameState,
     px(ctx, 285, 90, P.CYAN, 16, 2);
     px(ctx, 285, 95, P.GOLD, 12, 2);
     px(ctx, 285, 100, P.CYAN, 20, 2);
-    const sciCount = Math.min(2, state.population.scientists);
+    const sciCount = Math.max(0, Math.min(2, Math.floor(state.population.scientists)));
     for (let i = 0; i < sciCount; i++) {
         drawCharacter(ctx, 264 + i * 32, 152, 'scientist', frame + i, false, i === 0, 2);
     }

@@ -417,8 +417,9 @@ export function processTurn(
     const nextPopTotal = rawNextPop < 1 ? 0 : rawNextPop;
     population = calculatePopulationBreakdown(nextPopTotal, allocation);
 
-    if (growth.delta > 0.1) log.push(`Population grew by ${growth.delta.toFixed(1)}`);
-    if (growth.delta < -0.1) log.push(`Population declined by ${Math.abs(growth.delta).toFixed(1)}`);
+    const wholeGrowthDelta = Math.round(growth.delta);
+    if (wholeGrowthDelta > 0) log.push(`Population grew by ${wholeGrowthDelta}`);
+    if (wholeGrowthDelta < 0) log.push(`Population declined by ${Math.abs(wholeGrowthDelta)}`);
 
     // 6. Game Over / Victory Checks (evaluated AFTER all damage and starvation)
     let gameOver = false;

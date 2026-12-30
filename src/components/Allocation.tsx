@@ -98,7 +98,8 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
     const growth = calculateGrowth(projectedState);
     const defense = calculateDefense(projectedState);
 
-    const farmerStat = growth.delta >= 0 ? `+${growth.delta.toFixed(1)}/d` : `${growth.delta.toFixed(1)}/d`;
+    const wholeGrowthDelta = Math.round(growth.delta);
+    const farmerStat = wholeGrowthDelta >= 0 ? `+${wholeGrowthDelta}/d` : `${wholeGrowthDelta}/d`;
     const minerStat = `+${production.shards}`;
     const soldierStat = `${defense.soldierPower}`;
     const scientistStat = `+${Math.floor(production.knowledge)}`;
