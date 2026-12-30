@@ -431,11 +431,12 @@ export function syncStateToWasm(state: GameState): boolean {
         if (state.techs[techId].unlocked) {
             techUnlockedMask |= 1 << i;
         }
-        exports.nf_set_tech_progress_milli(i, toMilli(state.researchProgress[techId]));
     }
 
     const activeResearchId = state.activeResearchId ? techIdToIndex(state.activeResearchId) : -1;
 
+    // IMPORTANT: nf_set_state_core replaces ENGINE_STATE with a fresh state (progress = 0),
+    // so tech progress MUST be written AFTER nf_set_state_core.
     exports.nf_set_state_core(
         toUint32(state.turn),
         DIFFICULTY_TO_NUM[state.difficulty],
@@ -462,6 +463,12 @@ export function syncStateToWasm(state: GameState): boolean {
         state.gameOver ? 1 : 0,
         state.victory ? 1 : 0,
     );
+
+    for (let i = 0; i < TECH_IDS.length; i++) {
+        const techId = TECH_IDS[i];
+        if (!techId) continue;
+        exports.nf_set_tech_progress_milli(i, toMilli(state.researchProgress[techId]));
+    }
 
     wasmSimSynced = true;
     return true;
