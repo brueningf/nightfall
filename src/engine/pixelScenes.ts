@@ -551,32 +551,64 @@ export function renderBastionScene(ctx: CanvasRenderingContext2D, state: GameSta
     px(ctx, 288, 128, P.ORANGE, 18, 4);
     px(ctx, 290, 124, P.RED, 14, 4);
 
-    // === OUTLINED ANIMATED WORKERS (exact 1:1 grid, whole numbers only!) ===
+    // === OUTLINED ANIMATED WORKERS WITH GROUNDED PROPS (whole numbers only!) ===
+    // Farmers tending visible crop rows & water trough on the left
     const farmers = Math.max(0, Math.min(3, Math.floor(state.population.farmers)));
+    if (farmers > 0) {
+        px(ctx, 18, 162, P.GREEN, 64, 5);
+        px(ctx, 18, 162, P.CYAN, 64, 1);
+        for (let r = 0; r < 6; r++) {
+            const sway = (frame + r) % 4 < 2 ? 0 : 1;
+            px(ctx, 22 + r * 10 + sway, 158, P.CYAN, 2, 4);
+            px(ctx, 25 + r * 10 - sway, 159, P.GREEN, 2, 3);
+        }
+    }
     for (let i = 0; i < farmers; i++) {
         const baseX = 24 + i * 24;
         const drift = ((frame >> 2) + i * 2) % 8;
         drawCharacter(ctx, baseX + (drift < 4 ? drift : 8 - drift), 166, 'farmer', frame + i, true, drift < 4, 1);
     }
 
+    // Miners striking glowing Shard Crystal clusters on the right ground
     const miners = Math.max(0, Math.min(2, Math.floor(state.population.miners)));
     for (let i = 0; i < miners; i++) {
-        drawCharacter(ctx, 248 + i * 26, 166 - i * 4, 'miner', frame + i * 2, false, false, 1);
+        const mx = 248 + i * 26;
+        const my = 166 - i * 4;
+        // Shard node directly under pickaxe strike
+        px(ctx, mx - 13, my - 4, P.STONE_DARK, 8, 5);
+        px(ctx, mx - 12, my - 7, P.MAGENTA, 5, 5);
+        px(ctx, mx - 11, my - 9, P.PINK, 3, 4);
+        px(ctx, mx - 10, my - 10, (frame + i) % 3 === 0 ? P.WHITE : P.GOLD, 1, 2);
+        drawCharacter(ctx, mx, my, 'miner', frame + i * 2, false, false, 1);
     }
 
+    // Soldiers guarding parapet barricade posts
     const soldiers = Math.max(0, Math.min(3, Math.floor(state.population.soldiers)));
     for (let i = 0; i < soldiers; i++) {
         const sx = 112 + ((frame * 2 + i * 32) % 94);
         drawCharacter(ctx, sx, 98, 'soldier', frame + i, true, true, 1);
+    }
+    if (soldiers > 0) {
+        px(ctx, 208, 92, P.STONE_MID, 4, 6);
+        px(ctx, 209, 92, P.GOLD, 2, 2);
     }
 
     if (state.hero.status === 'READY') {
         drawCharacter(ctx, 160, 138, 'soldier', frame, false, true, 1);
     }
 
+    // Scientists linked via pedestal console & animated data pulses to the Core
     const scientists = Math.max(0, Math.min(2, Math.floor(state.population.scientists)));
+    if (scientists > 0) {
+        px(ctx, 154, 152, P.STONE_DARK, 12, 12);
+        px(ctx, 156, 154, P.VOID, 8, 6);
+        px(ctx, 157, 155 + (frame & 1), P.CYAN, 6, 2);
+    }
     for (let i = 0; i < scientists; i++) {
-        drawCharacter(ctx, 144 + i * 32, 164, 'scientist', frame + i, false, i === 0, 1);
+        const sx = 144 + i * 32;
+        drawCharacter(ctx, sx, 164, 'scientist', frame + i, false, i === 0, 1);
+        const moteY = 152 - ((frame * 2 + i * 6) % 24);
+        px(ctx, sx + (i === 0 ? 6 : -6), moteY, i === 0 ? P.CYAN : P.GOLD, 2, 2);
     }
 
     // Looming Void Demons on the far right horizon
@@ -808,32 +840,54 @@ export function renderForgeScene(ctx: CanvasRenderingContext2D, state: GameState
     px(ctx, 0, 112, P.SLATE, SCENE_WIDTH, 68);
     px(ctx, 0, 112, P.STONE_MID, SCENE_WIDTH, 3);
 
+    const hasFoodTech = state.techs.CROP_ROTATION.unlocked;
+    const hasHeavyPlow = state.techs.HEAVY_PLOW.unlocked;
+    const hasMasonry = state.techs.MASONRY.unlocked;
+    const hasObsidian = state.techs.OBSIDIAN_WALLS.unlocked;
+    const hasWeapons = state.techs.STEEL_WEAPONS.unlocked;
+    const hasArmor = state.techs.IRON_ARMOR.unlocked;
+    const hasArcane = state.techs.ARCANE_STUDIES.unlocked;
+    const hasIgnition = state.techs.CORE_STABILIZATION.unlocked;
+
     for (const x of [36, 68, 248, 280]) {
-        px(ctx, x, 0, P.STONE_DARK, 8, 116);
-        px(ctx, x, 0, P.STONE_MID, 2, 116);
+        px(ctx, x, 0, hasObsidian ? P.SLATE : P.STONE_DARK, hasMasonry ? 12 : 8, 116);
+        px(ctx, x, 0, hasMasonry ? P.SILVER : P.STONE_MID, 2, 116);
         const pulseY = (frame * 5 + x) % 112;
-        px(ctx, x + 2, pulseY, state.activeResearchId ? P.CYAN : P.GOLD, 4, 10);
+        const conduitCol = hasArcane ? P.PINK : state.activeResearchId ? P.CYAN : P.GOLD;
+        px(ctx, x + 2, pulseY, conduitCol, hasMasonry ? 6 : 4, 10);
+    }
+
+    // Extra side reactor relays unlocked by Food / Weapon / Arcane techs
+    if (hasFoodTech) {
+        px(ctx, 12, 70, P.GREEN, 14, 42);
+        px(ctx, 15, 74, hasHeavyPlow ? P.CYAN : P.GREEN, 8, 34);
+    }
+    if (hasWeapons) {
+        px(ctx, 294, 70, P.BLOOD, 14, 42);
+        px(ctx, 297, 74, hasArmor ? P.GOLD : P.RED, 8, 34);
     }
 
     const cx = 160;
     const cy = 72;
-    const coreColor = state.finalStand.active ? P.WHITE : state.activeResearchId ? P.CYAN : P.GOLD;
-    const outerColor = state.finalStand.active ? P.GOLD : state.activeResearchId ? P.GREEN : P.ORANGE;
-    for (let dy = -34; dy <= 34; dy += 2) {
-        for (let dx = -34; dx <= 34; dx += 2) {
+    const coreColor = state.finalStand.active || hasIgnition ? P.WHITE : state.activeResearchId ? P.CYAN : P.GOLD;
+    const outerColor = state.finalStand.active || hasIgnition ? P.GOLD : state.activeResearchId ? P.GREEN : P.ORANGE;
+    const haloRadius = hasIgnition ? 1200 : 940;
+    for (let dy = -38; dy <= 38; dy += 2) {
+        for (let dx = -38; dx <= 38; dx += 2) {
             const d2 = dx * dx + dy * dy;
             if (d2 <= 250 + ((frame & 2) ? 40 : 0)) {
                 px(ctx, cx + dx, cy + dy, coreColor, 2, 2);
             } else if (d2 <= 620) {
                 if (((dx + dy + frame * 2) & 6) === 0) px(ctx, cx + dx, cy + dy, outerColor, 2, 2);
-            } else if (d2 <= 940 && (dx + dy) % 8 === 0) {
-                px(ctx, cx + dx, cy + dy, P.STONE_MID, 2, 2);
+            } else if (d2 <= haloRadius && (dx + dy) % 8 === 0) {
+                px(ctx, cx + dx, cy + dy, hasIgnition ? P.GOLD : hasArcane ? P.CYAN : P.STONE_MID, 2, 2);
             }
         }
     }
 
-    px(ctx, 128, 108, P.STONE_DARK, 64, 12);
-    px(ctx, 128, 108, P.STONE_MID, 64, 2);
+    // Data beams linking floor consoles to the Core when scientists are active
+    px(ctx, 128, 108, hasObsidian ? P.SLATE : P.STONE_DARK, 64, 12);
+    px(ctx, 128, 108, hasMasonry ? P.SILVER : P.STONE_MID, 64, 2);
     px(ctx, 112, 120, P.STONE_MID, 96, 8);
     px(ctx, 96, 128, P.INDIGO, 128, 24);
 
@@ -841,6 +895,9 @@ export function renderForgeScene(ctx: CanvasRenderingContext2D, state: GameState
     for (let i = 0; i < sciCount; i++) {
         const sx = 64 + i * 64 + ((frame >> 2) & 7);
         drawCharacter(ctx, sx, 162, 'scientist', frame + i, true, i < 2, 2);
+        // Active data pulse rising toward the core
+        const pulseStep = (frame * 3 + i * 11) % 36;
+        px(ctx, sx + (sx < cx ? 8 : -8), 144 - pulseStep, hasArcane ? P.PINK : P.CYAN, 2, 4);
     }
 }
 
@@ -925,8 +982,9 @@ export function renderCrewScene(ctx: CanvasRenderingContext2D, state: GameState,
         px(ctx, tx, 126, P.GREEN, 10, 12);
         px(ctx, tx, 126, P.CYAN, 10, 1);
         const sway = (frame + p) % 4 < 2 ? 0 : 1;
-        px(ctx, tx + 2 + sway, 118, P.CYAN, 2, 8);
-        px(ctx, tx + 6 - sway, 120, P.GREEN, 2, 6);
+        const lush = state.techs.CROP_ROTATION.unlocked ? 12 : 8;
+        px(ctx, tx + 2 + sway, 126 - lush, P.CYAN, 2, lush);
+        px(ctx, tx + 6 - sway, 128 - lush, state.techs.HEAVY_PLOW.unlocked ? P.CYAN : P.GREEN, 2, lush - 2);
     }
     const farmerCount = Math.max(0, Math.min(2, Math.floor(state.population.farmers)));
     for (let i = 0; i < farmerCount; i++) {
@@ -951,15 +1009,21 @@ export function renderCrewScene(ctx: CanvasRenderingContext2D, state: GameState,
     px(ctx, cartX + 11, 148, P.STONE_MID, 3, 3);
     const minerCount = Math.max(0, Math.min(2, Math.floor(state.population.miners)));
     for (let i = 0; i < minerCount; i++) {
-        drawCharacter(ctx, 114 + i * 26, 152, 'miner', frame + i * 2, false, false, 2);
+        const mx = 114 + i * 26;
+        // Glowing shard cluster right in front of each miner's pickaxe
+        px(ctx, mx - 18, 144, P.STONE_DARK, 10, 8);
+        px(ctx, mx - 16, 138, P.MAGENTA, 6, 8);
+        px(ctx, mx - 15, 135, P.PINK, 4, 6);
+        px(ctx, mx - 14, 133, (frame + i) % 3 === 0 ? P.WHITE : P.GOLD, 2, 3);
+        drawCharacter(ctx, mx, 152, 'miner', frame + i * 2, false, false, 2);
     }
 
     // === BAY 3: RAMPART WATCH ===
     px(ctx, 162, 48, P.INDIGO, 74, 104);
     px(ctx, 162, 46, P.RED, 74, 3);
     for (let bx = 166; bx < 234; bx += 16) {
-        px(ctx, bx, 60, P.SLATE, 10, 12);
-        px(ctx, bx, 60, P.STONE_DARK, 10, 2);
+        px(ctx, bx, 60, state.techs.OBSIDIAN_WALLS.unlocked ? P.STONE_DARK : P.SLATE, 10, 12);
+        px(ctx, bx, 60, state.techs.MASONRY.unlocked ? P.SILVER : P.STONE_DARK, 10, 2);
     }
     px(ctx, 198, 72, P.STONE_MID, 2, 42);
     const flagWave = (frame >> 1) & 1;

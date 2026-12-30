@@ -36,6 +36,10 @@ export const DIFFICULTY_GROWTH_RATES: Readonly<Record<Difficulty, number>> = {
     LEGEND: 0.12,
 };
 
+export const MAX_TECH_CHAINS = 5;
+export const MAX_TOTAL_TECHS = 8;
+export const MAX_TECH_TIER_PER_CHAIN = 2;
+
 export const TECH_CHAINS: readonly (readonly TechId[])[] = [
     ['CROP_ROTATION', 'HEAVY_PLOW'],
     ['MASONRY', 'OBSIDIAN_WALLS'],

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BANISH_COST } from '../engine/constants';
-import { calculateGrowth } from '../engine/engine';
+import { calculateDefense, calculateGrowth } from '../engine/engine';
 import {
     REINFORCE_HULL_GAIN,
     REINFORCE_WOOD_COST,
@@ -83,6 +83,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
     const era = getBastionEra(state);
     const projectedGrowth = calculateGrowth(state);
+    const defense = calculateDefense(state);
+    const canHold = defense.totalDefense >= state.demonStrength;
     const warnings = getProactiveWarnings(state, projectedGrowth.surplus);
     const canReinforce =
         !state.gameOver &&
@@ -99,26 +101,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
     return (
         <div className="flex flex-col flex-1 bg-[#07070c] min-h-0 font-mono">
-            {/* Compact Top Resource Header */}
-            <header className="flex justify-between items-center bg-[#141422] border-b-2 border-[#3a3d56] shrink-0 h-8 px-2 text-[0.66rem]">
+            {/* Compact Top Resource Header with vertical dividers */}
+            <header className="flex justify-between items-center bg-[#141422] border-b-2 border-[#3a3d56] shrink-0 h-9 px-2 text-[0.66rem]">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="font-bold text-[#ffd94a] tracking-wider whitespace-nowrap">
                         SOL {state.turn}
                     </span>
-                    <span className="text-[#33d6a6] font-bold flex items-center gap-0.5 tabular-nums" title="Food">
-                        <PixelIcon name="wheat" size={14} color="#33d6a6" />
+                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#33d6a6] font-bold flex items-center gap-1 tabular-nums" title="Food">
+                        <PixelIcon name="wheat" size={16} color="#33d6a6" />
                         {Math.floor(state.resources.food)}
                     </span>
-                    <span className="text-[#f48c25] font-bold flex items-center gap-0.5 tabular-nums" title="Timber">
-                        <PixelIcon name="wood" size={14} color="#f48c25" />
+                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#f48c25] font-bold flex items-center gap-1 tabular-nums" title="Timber">
+                        <PixelIcon name="wood" size={16} color="#f48c25" />
                         {Math.floor(state.resources.wood)}
                     </span>
-                    <span className="text-[#cc33aa] font-bold flex items-center gap-0.5 tabular-nums" title="Shards">
-                        <PixelIcon name="shard" size={14} color="#cc33aa" />
+                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#cc33aa] font-bold flex items-center gap-1 tabular-nums" title="Shards">
+                        <PixelIcon name="shard" size={16} color="#cc33aa" />
                         {Math.floor(state.resources.shards)}
                     </span>
-                    <span className="text-[#e8eef5] font-bold flex items-center gap-0.5 tabular-nums" title="Population">
-                        <PixelIcon name="pop" size={14} color="#e8eef5" />
+                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#e8eef5] font-bold flex items-center gap-1 tabular-nums" title="Population">
+                        <PixelIcon name="pop" size={16} color="#e8eef5" />
                         {Math.floor(state.population.total)}
                     </span>
                 </div>
@@ -214,9 +220,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 </button>
 
                                 <div className="flex-1 text-right flex flex-col items-end min-w-0 gap-1">
-                                    <div className="flex items-center gap-1 text-[0.66rem] font-bold uppercase text-[#e03c28]">
-                                        <PixelIcon name="skull" size={14} color="#e03c28" />
-                                        <span>{state.demonStrength.toFixed(1)}</span>
+                                    <div className="flex items-center gap-2.5 text-[0.66rem] font-bold uppercase tabular-nums">
+                                        <span
+                                            className={`flex items-center gap-1 ${canHold ? 'text-[#33d6a6]' : 'text-[#f48c25]'}`}
+                                            title="Total Defense (Soldiers + Commander)"
+                                        >
+                                            <PixelIcon name="shield" size={13} color={canHold ? '#33d6a6' : '#f48c25'} />
+                                            DEF {Math.floor(defense.totalDefense)}
+                                        </span>
+                                        <span className="w-[2px] h-3 bg-[#3a3d56]" aria-hidden="true" />
+                                        <span className="flex items-center gap-1 text-[#e03c28]" title="Void Threat">
+                                            <PixelIcon name="skull" size={13} color="#e03c28" />
+                                            {state.demonStrength.toFixed(1)}
+                                        </span>
                                     </div>
                                     <button
                                         type="button"

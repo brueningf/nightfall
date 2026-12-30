@@ -567,10 +567,10 @@ export function wasmProcessTurn(prev: GameState): GameState | null {
         }
     }
 
-    // Population delta
-    const popDelta = next.population.total - prev.population.total;
-    if (popDelta > 0.1) log.push(`Population grew by ${popDelta.toFixed(1)}`);
-    if (popDelta < -0.1) log.push(`Population declined by ${Math.abs(popDelta).toFixed(1)}`);
+    // Whole-number population delta (people cannot grow by floats)
+    const wholePopDelta = Math.round(next.population.total - prev.population.total);
+    if (wholePopDelta > 0) log.push(`Population grew by ${wholePopDelta}`);
+    if (wholePopDelta < 0) log.push(`Population declined by ${Math.abs(wholePopDelta)}`);
 
     // Game over / Victory
     if (next.wallHealth <= 0) {
