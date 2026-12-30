@@ -10,7 +10,6 @@ import type {
     TechId,
 } from './types.ts';
 import {
-    DIFFICULTIES,
     MAX_EVENT_LOG_LENGTH,
     MAX_NOTIFICATIONS_LENGTH,
     TECH_IDS,
@@ -107,6 +106,9 @@ interface NightfallWasmExports {
     nf_get_hero_xp: () => number;
     nf_get_hero_might: () => number;
     nf_get_hero_ready: () => number;
+    nf_get_hero_cooldown?: () => number;
+    nf_get_gate_activity?: (index: number) => number;
+    nf_get_gate_status?: (index: number) => number;
     nf_get_active_research: () => number;
     nf_get_tech_unlocked_mask: () => number;
     nf_get_tech_progress_milli: (techId: number) => bigint;
@@ -141,9 +143,17 @@ const NUM_TO_STANCE: readonly DefenseStance[] = ['STANDARD', 'MAN_THE_WALLS', 'S
 const DIFFICULTY_TO_NUM: Record<Difficulty, number> = {
     RECRUIT: 0,
     VETERAN: 1,
-    COMMANDER: 2,
     LEGEND: 3,
 };
+
+const NUM_TO_DIFFICULTY: Readonly<Record<number, Difficulty>> = {
+    0: 'RECRUIT',
+    1: 'VETERAN',
+    2: 'VETERAN', // legacy COMMANDER slot maps cleanly to VETERAN
+    3: 'LEGEND',
+};
+
+const NUM_TO_GATE_STATUS = ['DORMANT', 'ACTIVE', 'ERUPTING'] as const;
 
 function techIdToIndex(techId: TechId): number {
     return TECH_IDS.indexOf(techId);
@@ -300,7 +310,7 @@ function readStateFromWasm(
     const stanceIdx = exports.nf_get_stance();
     const stance = NUM_TO_STANCE[stanceIdx] ?? base.stance;
     const diffIdx = exports.nf_get_difficulty();
-    const difficulty = DIFFICULTIES[diffIdx] ?? base.difficulty;
+    const difficulty = NUM_TO_DIFFICULTY[diffIdx] ?? base.difficulty;
 
     const unlockedMask = exports.nf_get_tech_unlocked_mask();
     const techs = { ...base.techs } as Record<TechId, Tech>;
@@ -352,7 +362,24 @@ function readStateFromWasm(
             xp: exports.nf_get_hero_xp() >>> 0,
             might: exports.nf_get_hero_might() >>> 0,
             status: exports.nf_get_hero_ready() ? 'READY' : 'RECOVERING',
+            cooldown:
+                typeof exports.nf_get_hero_cooldown === 'function'
+                    ? exports.nf_get_hero_cooldown() >>> 0
+                    : base.hero.cooldown,
         },
+        hellGates: base.hellGates.map((gate, i) => {
+            if (
+                typeof exports.nf_get_gate_activity !== 'function' ||
+                typeof exports.nf_get_gate_status !== 'function'
+            ) {
+                return gate;
+            }
+            const statusIdx = exports.nf_get_gate_status(i);
+            const status = NUM_TO_GATE_STATUS[statusIdx] ?? gate.status;
+            const activity = exports.nf_get_gate_activity(i) >>> 0;
+            if (status === gate.status && activity === gate.activity) return gate;
+            return { ...gate, activity, status };
+        }),
         finalStand: {
             active: exports.nf_get_final_stand_active() !== 0,
             turnsRemaining: exports.nf_get_final_stand_turns() >>> 0,

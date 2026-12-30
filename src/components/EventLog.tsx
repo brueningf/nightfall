@@ -2,6 +2,7 @@ import React from 'react';
 
 interface EventLogProps {
     logs: readonly string[];
+    embedded?: boolean;
 }
 
 function getLogColor(entry: string): string {
@@ -30,9 +31,13 @@ function getLogColor(entry: string): string {
     return 'text-[#8b9bb4]';
 }
 
-export const EventLog: React.FC<EventLogProps> = ({ logs }) => {
+export const EventLog: React.FC<EventLogProps> = ({ logs, embedded }) => {
     return (
-        <div className="flex-1 min-h-0 flex flex-col bg-[#07070c] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c] overflow-hidden font-mono">
+        <div
+            className={`flex-1 min-h-0 flex flex-col bg-[#07070c] overflow-hidden font-mono ${
+                embedded ? '' : 'border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c]'
+            }`}
+        >
             <div className="flex justify-between items-center px-2.5 py-1.5 bg-[#141422] border-b-2 border-[#3a3d56] shrink-0">
                 <h3 className="text-[0.75rem] m-0 text-[#e8eef5] font-bold uppercase tracking-widest flex items-center gap-1.5">
                     <span className="inline-block w-2 h-2 bg-[#33d6a6]" />

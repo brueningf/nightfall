@@ -2,7 +2,8 @@ import React from 'react';
 import type { DefenseStance, Hero } from '../engine/types';
 import { HERO_XP_PER_LEVEL_MULTIPLIER } from '../engine/constants';
 import { getCommanderRank } from '../engine/progression';
-import { Icon } from '@iconify/react';
+import { PixelIcon } from './PixelIcons';
+import type { PixelIconName } from './PixelIcons';
 
 interface DefenseControlsProps {
     currentStance: DefenseStance;
@@ -17,7 +18,7 @@ interface StanceOption {
     label: string;
     hint: string;
     title: string;
-    icon: string;
+    icon: PixelIconName;
     activeBg: string;
     activeBorder: string;
     activeText: string;
@@ -29,7 +30,7 @@ const STANCES: readonly StanceOption[] = [
         label: 'DEFEND',
         hint: '1.0× DEF',
         title: 'Standard Defense',
-        icon: 'game-icons:shield',
+        icon: 'shield',
         activeBg: 'bg-[#1e6b4f]',
         activeBorder: 'border-[#33d6a6]',
         activeText: 'text-[#e8eef5]',
@@ -39,7 +40,7 @@ const STANCES: readonly StanceOption[] = [
         label: 'FORTIFY',
         hint: '1.5× DEF / ½ REP',
         title: 'Man the Walls (+Def, -Repair)',
-        icon: 'game-icons:tower-flag',
+        icon: 'fortify',
         activeBg: 'bg-[#232338]',
         activeBorder: 'border-[#ffd94a]',
         activeText: 'text-[#ffd94a]',
@@ -49,7 +50,7 @@ const STANCES: readonly StanceOption[] = [
         label: 'SALLY',
         hint: '2.0× DEF / -SOL',
         title: 'Sally Forth (2x Dmg, Risk Deaths)',
-        icon: 'game-icons:crossed-swords',
+        icon: 'swords',
         activeBg: 'bg-[#7a131c]',
         activeBorder: 'border-[#e03c28]',
         activeText: 'text-[#e8eef5]',
@@ -81,7 +82,7 @@ export const DefenseControls: React.FC<DefenseControlsProps> = ({ currentStance,
                             }`}
                         >
                             <span className="text-[0.65rem] font-bold tracking-wider flex items-center gap-1 leading-none">
-                                <Icon icon={icon} className="text-sm shrink-0" />
+                                <PixelIcon name={icon} size={15} color="currentColor" />
                                 <span>{label}</span>
                             </span>
                             <span

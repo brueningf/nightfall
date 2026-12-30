@@ -1,4 +1,5 @@
-type MusicTrack = 'MENU' | 'GAME' | 'VICTORY' | 'DEFEAT';
+export type MusicTrack = 'MENU' | 'GAME' | 'VICTORY' | 'DEFEAT';
+export type AudioPack = 'CLASSIC' | 'SYNTH';
 
 interface WebkitWindow extends Window {
     webkitAudioContext?: typeof AudioContext;
@@ -35,7 +36,9 @@ function clampVolume(vol: number): number {
 }
 
 /**
- * Enhanced Audio Controller with File-Based Music & Generative SFX.
+ * Dual-pack Audio Controller:
+ * - CLASSIC (default): Original MP3 soundtrack + original SFX.
+ * - SYNTH (preview): Procedural dark chiptune/synth soundtrack + crisp pixel SFX.
  */
 class AudioController {
     private ctx: AudioContext | null = null;
@@ -43,10 +46,14 @@ class AudioController {
     private musicGain: GainNode | null = null;
     private sfxGain: GainNode | null = null;
 
-    // Track Management
+    // Classic File-Based Track Management
     private currentAudio: HTMLAudioElement | null = null;
     private currentSource: MediaElementAudioSourceNode | null = null;
     private currentTrack: MusicTrack | null = null;
+
+    // Synth Sequencer Management
+    private synthInterval: number | null = null;
+    private synthStep = 0;
 
     // Effects
     private delayNode: DelayNode | null = null;
@@ -56,6 +63,7 @@ class AudioController {
     public musicEnabled = true;
     public sfxEnabled = true;
     public volume = 50;
+    public audioPack: AudioPack = 'CLASSIC';
 
     constructor() {
         this.loadSettings();
@@ -87,11 +95,11 @@ class AudioController {
         this.musicGain.gain.value = 0.3;
         this.musicGain.connect(this.masterGain);
 
-        // Delay Chain (Dub Effect for SFX)
+        // Delay Chain
         this.delayNode = this.ctx.createDelay();
-        this.delayNode.delayTime.value = 0.4;
+        this.delayNode.delayTime.value = 0.35;
         this.feedbackNode = this.ctx.createGain();
-        this.feedbackNode.gain.value = 0.3;
+        this.feedbackNode.gain.value = 0.28;
 
         this.delayNode.connect(this.feedbackNode);
         this.feedbackNode.connect(this.delayNode);
@@ -104,12 +112,26 @@ class AudioController {
         const savedMusic = readStorage('nightfall_music');
         const savedSfx = readStorage('nightfall_sfx');
         const savedVol = readStorage('nightfall_volume');
+        const savedPack = readStorage('nightfall_audio_pack');
 
         if (savedMusic !== null) this.musicEnabled = savedMusic === 'true';
         if (savedSfx !== null) this.sfxEnabled = savedSfx === 'true';
         if (savedVol !== null) {
-            const parsed = Number.parseInt(savedVol, 10);
-            this.volume = clampVolume(parsed);
+            this.volume = clampVolume(Number.parseInt(savedVol, 10));
+        }
+        if (savedPack === 'CLASSIC' || savedPack === 'SYNTH') {
+            this.audioPack = savedPack;
+        }
+    }
+
+    public setAudioPack(pack: AudioPack): void {
+        if (this.audioPack === pack) return;
+        this.audioPack = pack;
+        writeStorage('nightfall_audio_pack', pack);
+        if (this.currentTrack) {
+            const track = this.currentTrack;
+            this.currentTrack = null;
+            this.startMusic(track);
         }
     }
 
@@ -155,10 +177,16 @@ class AudioController {
             this.ctx
                 .resume()
                 .then(() => {
-                    if (this.currentTrack && (!this.currentAudio || this.currentAudio.paused)) {
-                        const track = this.currentTrack;
-                        this.currentTrack = null;
-                        this.startMusic(track);
+                    if (this.currentTrack) {
+                        if (this.audioPack === 'CLASSIC' && (!this.currentAudio || this.currentAudio.paused)) {
+                            const track = this.currentTrack;
+                            this.currentTrack = null;
+                            this.startMusic(track);
+                        } else if (this.audioPack === 'SYNTH' && this.synthInterval === null) {
+                            const track = this.currentTrack;
+                            this.currentTrack = null;
+                            this.startMusic(track);
+                        }
                     }
                 })
                 .catch(() => {
@@ -178,8 +206,11 @@ class AudioController {
         duration: number,
         vol: number,
         useDelay = false,
+        dest: GainNode | null = this.sfxGain,
     ): void {
-        if (!this.ctx || !this.sfxGain || !this.sfxEnabled) return;
+        if (!this.ctx || !dest) return;
+        if (dest === this.sfxGain && !this.sfxEnabled) return;
+        if (dest === this.musicGain && !this.musicEnabled) return;
 
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
@@ -188,25 +219,26 @@ class AudioController {
         osc.frequency.setValueAtTime(freq, startTime);
 
         gain.gain.setValueAtTime(0, startTime);
-        gain.gain.linearRampToValueAtTime(vol, startTime + 0.02);
+        gain.gain.linearRampToValueAtTime(vol, startTime + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
         osc.connect(gain);
-        gain.connect(this.sfxGain);
+        gain.connect(dest);
 
         if (useDelay && this.delayNode) {
             const delaySend = this.ctx.createGain();
-            delaySend.gain.value = 0.4;
+            delaySend.gain.value = dest === this.musicGain ? 0.25 : 0.4;
             gain.connect(delaySend);
             delaySend.connect(this.delayNode);
         }
 
         osc.start(startTime);
-        osc.stop(startTime + duration);
+        osc.stop(startTime + duration + 0.02);
     }
 
-    private playNoise(duration: number, vol: number): void {
-        if (!this.ctx || !this.sfxGain || !this.sfxEnabled) return;
+    private playNoise(duration: number, vol: number, filterFreq = 600, dest: GainNode | null = this.sfxGain): void {
+        if (!this.ctx || !dest) return;
+        if (dest === this.sfxGain && !this.sfxEnabled) return;
 
         const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -221,73 +253,130 @@ class AudioController {
         const gain = this.ctx.createGain();
         const filter = this.ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.value = 600;
+        filter.frequency.value = filterFreq;
 
         gain.gain.setValueAtTime(vol, this.ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.sfxGain);
+        gain.connect(dest);
         noise.start();
     }
 
-    public playClick(): void {
+    public playClick(packOverride?: AudioPack): void {
         this.resume();
         if (!this.ctx) return;
+        const pack = packOverride ?? this.audioPack;
+        if (pack === 'SYNTH') {
+            const t = this.ctx.currentTime;
+            this.playOscillator(660, 'square', t, 0.035, 0.11);
+            this.playOscillator(880, 'square', t + 0.02, 0.025, 0.07);
+            return;
+        }
         this.playOscillator(1500, 'sine', this.ctx.currentTime, 0.05, 0.1);
     }
 
-    public playTurnEnd(): void {
+    public playTurnEnd(packOverride?: AudioPack): void {
         this.resume();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
+        const pack = packOverride ?? this.audioPack;
+        if (pack === 'SYNTH') {
+            // Bastion brass-like low fifth chime
+            this.playOscillator(110, 'sawtooth', t, 0.45, 0.14, true);
+            this.playOscillator(164.81, 'triangle', t + 0.06, 0.45, 0.16, true);
+            this.playOscillator(220, 'square', t + 0.12, 0.25, 0.06, true);
+            return;
+        }
         this.playOscillator(329.63, 'triangle', t, 0.5, 0.1, true);
         this.playOscillator(493.88, 'triangle', t + 0.1, 0.5, 0.1, true);
     }
 
-    public playAttack(): void {
+    public playAttack(packOverride?: AudioPack): void {
         this.ensureContext();
         if (!this.ctx) return;
+        const pack = packOverride ?? this.audioPack;
+        if (pack === 'SYNTH') {
+            const t = this.ctx.currentTime;
+            this.playNoise(0.35, 0.55, 900);
+            this.playOscillator(92, 'sawtooth', t, 0.18, 0.35);
+            this.playOscillator(46, 'square', t + 0.05, 0.35, 0.28);
+            return;
+        }
         this.playNoise(0.3, 0.6);
         this.playOscillator(55, 'sawtooth', this.ctx.currentTime, 0.4, 0.4);
     }
 
-    public playBuild(): void {
+    public playBuild(packOverride?: AudioPack): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
+        const pack = packOverride ?? this.audioPack;
+        if (pack === 'SYNTH') {
+            this.playNoise(0.06, 0.25, 1800);
+            this.playOscillator(196, 'square', t, 0.06, 0.18);
+            this.playOscillator(293.66, 'square', t + 0.08, 0.09, 0.16);
+            return;
+        }
         this.playOscillator(220, 'square', t, 0.05, 0.2);
         this.playOscillator(220, 'square', t + 0.1, 0.05, 0.2);
     }
 
-    public playResearch(): void {
+    public playResearch(packOverride?: AudioPack): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
+        const pack = packOverride ?? this.audioPack;
+        if (pack === 'SYNTH') {
+            const notes = [293.66, 349.23, 440, 587.33]; // D minor crystalline arpeggio
+            notes.forEach((freq, i) => {
+                this.playOscillator(freq, 'square', t + i * 0.075, 0.18, 0.09, true);
+            });
+            return;
+        }
         const notes = [60, 64, 67, 72].map(n => 440 * Math.pow(2, (n - 69) / 12));
         notes.forEach((freq, i) => {
             this.playOscillator(freq, 'sine', t + i * 0.1, 0.3, 0.1, true);
         });
     }
 
-    public playStart(): void {
+    public playStart(packOverride?: AudioPack): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
+        const pack = packOverride ?? this.audioPack;
+        if (pack === 'SYNTH') {
+            this.playOscillator(73.42, 'sawtooth', t, 1.4, 0.2, true);
+            this.playOscillator(146.83, 'triangle', t + 0.2, 1.2, 0.15, true);
+            this.playOscillator(220, 'square', t + 0.4, 0.6, 0.06, true);
+            return;
+        }
         this.playOscillator(55, 'sawtooth', t, 3.0, 0.3, true);
         this.playOscillator(110, 'sine', t + 0.5, 2.0, 0.2, true);
     }
 
-    public playDefeat(): void {
+    public playDefeat(packOverride?: AudioPack): void {
         this.ensureContext();
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
+        const pack = packOverride ?? this.audioPack;
+        if (pack === 'SYNTH') {
+            const notes = [196, 174.61, 146.83, 110];
+            notes.forEach((freq, i) => {
+                this.playOscillator(freq, 'triangle', t + i * 0.28, 0.65, 0.22, true);
+            });
+            return;
+        }
         this.playOscillator(55, 'sawtooth', t, 3.0, 0.4);
         this.playOscillator(82.41, 'sawtooth', t + 0.1, 3.0, 0.3);
     }
 
     public stopMusic(): void {
+        if (this.synthInterval !== null) {
+            window.clearInterval(this.synthInterval);
+            this.synthInterval = null;
+        }
         if (this.currentSource) {
             try {
                 this.currentSource.disconnect();
@@ -303,18 +392,83 @@ class AudioController {
         }
     }
 
+    private startSynthLoop(track: MusicTrack): void {
+        if (!this.ctx || !this.musicGain || !this.musicEnabled) return;
+        this.synthStep = 0;
+
+        // D minor / dark sci-fantasy step patterns (frequencies in Hz)
+        const patterns: Record<MusicTrack, { bpmMs: number; bass: number[]; arp: number[]; padWave: OscillatorType }> = {
+            MENU: {
+                bpmMs: 420,
+                bass: [73.42, 0, 73.42, 0, 58.27, 0, 65.41, 0],
+                arp: [293.66, 0, 349.23, 440, 0, 261.63, 0, 329.63],
+                padWave: 'triangle',
+            },
+            GAME: {
+                bpmMs: 280,
+                bass: [73.42, 73.42, 0, 73.42, 58.27, 0, 65.41, 65.41, 55.0, 0, 73.42, 0, 65.41, 0, 55.0, 0],
+                arp: [293.66, 0, 440, 0, 349.23, 0, 329.63, 293.66, 261.63, 0, 349.23, 0, 293.66, 220, 0, 0],
+                padWave: 'square',
+            },
+            VICTORY: {
+                bpmMs: 360,
+                bass: [110, 0, 146.83, 0, 164.81, 0, 146.83, 0],
+                arp: [440, 554.37, 659.25, 880, 659.25, 554.37, 440, 0],
+                padWave: 'triangle',
+            },
+            DEFEAT: {
+                bpmMs: 560,
+                bass: [73.42, 0, 65.41, 0, 58.27, 0, 55.0, 0],
+                arp: [293.66, 0, 261.63, 0, 233.08, 0, 220, 0],
+                padWave: 'triangle',
+            },
+        };
+
+        const p = patterns[track];
+        const playStep = () => {
+            if (!this.ctx || !this.musicGain || !this.musicEnabled) return;
+            const now = this.ctx.currentTime;
+            const bassFreq = p.bass[this.synthStep % p.bass.length] ?? 0;
+            const arpFreq = p.arp[this.synthStep % p.arp.length] ?? 0;
+
+            if (bassFreq > 0) {
+                this.playOscillator(bassFreq, 'sawtooth', now, p.bpmMs / 1000 * 0.85, 0.12, false, this.musicGain);
+            }
+            if (arpFreq > 0) {
+                this.playOscillator(arpFreq, p.padWave, now, p.bpmMs / 1000 * 0.65, 0.045, true, this.musicGain);
+            }
+            if (track === 'GAME' && this.synthStep % 4 === 2) {
+                this.playNoise(0.04, 0.04, 1400, this.musicGain);
+            }
+            this.synthStep = (this.synthStep + 1) % 64;
+        };
+
+        playStep();
+        this.synthInterval = window.setInterval(playStep, p.bpmMs);
+    }
+
     public startMusic(track: MusicTrack): void {
         if (!this.musicEnabled) {
             this.currentTrack = track;
             return;
         }
-        if (this.currentTrack === track && this.currentAudio && !this.currentAudio.paused) return;
+        if (this.currentTrack === track) {
+            if (this.audioPack === 'CLASSIC' && this.currentAudio && !this.currentAudio.paused) return;
+            if (this.audioPack === 'SYNTH' && this.synthInterval !== null) return;
+        }
 
         this.stopMusic();
         this.currentTrack = track;
 
+        if (!this.ctx || !this.musicGain) return;
+
+        if (this.audioPack === 'SYNTH') {
+            this.startSynthLoop(track);
+            return;
+        }
+
         const filename = MUSIC_FILES[track];
-        if (!filename || !this.ctx || !this.musicGain) return;
+        if (!filename) return;
 
         const audio = new Audio(filename);
         audio.loop = true;
@@ -332,6 +486,14 @@ class AudioController {
         audio.play().catch(() => {
             // Expected before first user interaction; handled by resume().
         });
+    }
+
+    public previewTrack(pack: AudioPack, track: MusicTrack): void {
+        this.ensureContext();
+        this.audioPack = pack;
+        writeStorage('nightfall_audio_pack', pack);
+        this.currentTrack = null;
+        this.startMusic(track);
     }
 }
 

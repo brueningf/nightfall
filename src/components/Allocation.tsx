@@ -6,7 +6,7 @@ import {
     calculatePopulationBreakdown,
     calculateProduction,
 } from '../engine/engine';
-import { Icon } from '@iconify/react';
+import { PixelIcon } from './PixelIcons';
 
 interface AllocationProps {
     state: GameState;
@@ -164,7 +164,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                 <ControlRow
                     label={
                         <>
-                            <Icon icon="game-icons:wheat" color={foodWarning ? '#e03c28' : '#33d6a6'} className="text-sm shrink-0" />
+                            <PixelIcon name="wheat" size={15} color={foodWarning ? '#e03c28' : '#33d6a6'} />
                             <span className={foodWarning ? 'text-[#e03c28]' : ''}>FOOD</span>
                         </>
                     }
@@ -182,7 +182,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                 <ControlRow
                     label={
                         <>
-                            <Icon icon="game-icons:drill" color="#cc33aa" className="text-sm shrink-0" />
+                            <PixelIcon name="miner" size={15} color="#cc33aa" />
                             <span>SHARDS</span>
                         </>
                     }
@@ -199,7 +199,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                 <ControlRow
                     label={
                         <>
-                            <Icon icon="game-icons:police-badge" color="#e03c28" className="text-sm shrink-0" />
+                            <PixelIcon name="shield" size={15} color="#e03c28" />
                             <span>GUARD</span>
                         </>
                     }
@@ -222,7 +222,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                     <div className="flex flex-col gap-0.5">
                         <div className="flex justify-between items-center gap-1">
                             <span className="text-[0.65rem] font-mono text-[#e8eef5] font-bold flex items-center gap-1 whitespace-nowrap uppercase leading-none">
-                                <Icon icon="game-icons:microscope" color="#ffd94a" className="text-sm shrink-0" />
+                                <PixelIcon name="tech" size={15} color="#ffd94a" />
                                 <span>TECH</span>
                             </span>
                             <span className="text-[0.6rem] font-mono font-bold text-[#ffd94a] leading-none">{scientistStat}</span>

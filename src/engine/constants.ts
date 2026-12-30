@@ -33,7 +33,6 @@ export const STARVATION_DEATH_RATE = 0.1;
 export const DIFFICULTY_GROWTH_RATES: Readonly<Record<Difficulty, number>> = {
     RECRUIT: 0.02,
     VETERAN: 0.05,
-    COMMANDER: 0.08,
     LEGEND: 0.12,
 };
 
@@ -70,7 +69,7 @@ export const INITIAL_TECHS: Readonly<Record<TechId, Tech>> = {
     STEEL_WEAPONS: {
         id: 'STEEL_WEAPONS',
         name: 'Plasma Rifles',
-        description: '+20% Soldier Damage (Tier 1)',
+        description: '+25% Soldier Damage (Tier 1)',
         cost: 100,
         unlocked: false,
     },

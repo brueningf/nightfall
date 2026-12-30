@@ -15,7 +15,9 @@ import { MapScreen } from './MapScreen';
 import { VisualFortress } from './VisualFortress';
 import { DefenseControls } from './DefenseControls';
 import { ResearchScreen } from './ResearchScreen';
-import { Icon } from '@iconify/react';
+import { PixelCanvas } from './PixelCanvas';
+import { PixelIcon } from './PixelIcons';
+import type { PixelIconName } from './PixelIcons';
 
 interface DashboardProps {
     state: GameState;
@@ -29,35 +31,30 @@ interface DashboardProps {
     onMenu: () => void;
 }
 
-const HULL_SEGMENTS = 20;
+type ViewTab = 'BASTION' | 'CREW' | 'SCAN' | 'FORGE' | 'LOGS';
 
-const NavButton: React.FC<{ active: boolean; onClick: () => void; icon: string; label: string; badge?: boolean; badgeTitle?: string }> = ({
-    active,
-    onClick,
-    icon,
-    label,
-    badge,
-    badgeTitle,
-}) => (
+const HULL_SEGMENTS = 16;
+
+const NavButton: React.FC<{
+    active: boolean;
+    onClick: () => void;
+    icon: PixelIconName;
+    label: string;
+    badge?: boolean;
+}> = ({ active, onClick, icon, label, badge }) => (
     <button
         type="button"
         onClick={onClick}
-        title={badge ? badgeTitle : undefined}
-        className={`relative flex-1 py-1.5 px-1 cursor-pointer font-mono font-bold uppercase text-[0.65rem] tracking-wider whitespace-nowrap flex justify-center items-center gap-1 rounded-none border-2 transition-colors ${
+        className={`relative flex-1 py-1.5 px-0.5 cursor-pointer font-mono font-bold uppercase text-[0.58rem] tracking-wider flex flex-col justify-center items-center gap-0.5 border-2 transition-colors ${
             active
-                ? 'bg-[#232338] text-[#33d6a6] border-[#33d6a6] shadow-[2px_2px_0_#07070c]'
+                ? 'bg-[#232338] text-[#33d6a6] border-[#33d6a6]'
                 : 'bg-[#141422] text-[#8b9bb4] border-[#3a3d56] hover:text-[#e8eef5] hover:border-[#5a607a]'
         }`}
     >
-        <Icon icon={icon} className="text-sm shrink-0" />
-        <span>{label}</span>
+        <PixelIcon name={icon} size={24} color={active ? '#33d6a6' : '#8b9bb4'} />
+        <span className="leading-none">{label}</span>
         {badge && (
-            <span
-                className="w-2.5 h-2.5 bg-[#ffd94a] text-[#07070c] border border-[#07070c] text-[0.55rem] leading-none font-bold flex items-center justify-center shrink-0"
-                aria-label="Research available"
-            >
-                !
-            </span>
+            <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-[#ffd94a] border border-[#07070c]" />
         )}
     </button>
 );
@@ -73,7 +70,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     onReinforce,
     onMenu,
 }) => {
-    const [activeTab, setActiveTab] = useState<'GAME' | 'MAP' | 'LOG' | 'TECH'>('GAME');
+    const [activeTab, setActiveTab] = useState<ViewTab>('BASTION');
+    const [showGateScene, setShowGateScene] = useState(false);
 
     const hullRatio = state.maxWallHealth > 0 ? Math.max(0, Math.min(1, state.wallHealth / state.maxWallHealth)) : 0;
     const filledHullSegments = Math.round(hullRatio * HULL_SEGMENTS);
@@ -91,7 +89,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         state.resources.wood >= REINFORCE_WOOD_COST &&
         state.wallHealth < state.maxWallHealth;
 
-    const hasAvailableTech = TECH_IDS.some((id) => {
+    const hasAvailableTech = TECH_IDS.some(id => {
         const tech = state.techs[id];
         if (tech.unlocked) return false;
         if (tech.prerequisite && !state.techs[tech.prerequisite].unlocked) return false;
@@ -100,119 +98,89 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const showTechBadge = !state.gameOver && state.activeResearchId === null && state.population.scientists > 0 && hasAvailableTech;
 
     return (
-        <div className="flex flex-col gap-2 flex-1 p-2 bg-[#07070c] min-h-0 font-mono">
-            {/* Pixel Top Resource Header */}
-            <header className="flex justify-between items-center bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c] shrink-0 h-9 px-2 text-[0.7rem]">
+        <div className="flex flex-col flex-1 bg-[#07070c] min-h-0 font-mono">
+            {/* Compact Top Resource Header */}
+            <header className="flex justify-between items-center bg-[#141422] border-b-2 border-[#3a3d56] shrink-0 h-8 px-2 text-[0.66rem]">
                 <div className="flex items-center gap-2 min-w-0">
-                    <div className="font-bold text-[#ffd94a] tracking-wider whitespace-nowrap">
+                    <span className="font-bold text-[#ffd94a] tracking-wider whitespace-nowrap">
                         SOL {state.turn}
-                    </div>
-                    <div className="w-[2px] h-4 bg-[#3a3d56]" />
-                    <div className="text-[#33d6a6] font-bold flex items-center gap-0.5 tabular-nums" title="Food">
-                        <Icon icon="game-icons:wheat" className="text-sm" />
-                        <span>{Math.floor(state.resources.food)}</span>
-                    </div>
-                    <div className="text-[#f48c25] font-bold flex items-center gap-0.5 tabular-nums" title="Timber (reinforce walls)">
-                        <Icon icon="game-icons:wood-pile" className="text-sm" />
-                        <span>{Math.floor(state.resources.wood)}</span>
-                    </div>
-                    <div className="text-[#cc33aa] font-bold flex items-center gap-0.5 tabular-nums" title="Shards">
-                        <Icon icon="game-icons:crystal-shrine" className="text-sm" />
-                        <span>{Math.floor(state.resources.shards)}</span>
-                    </div>
-                    <div className="text-[#e8eef5] font-bold flex items-center gap-0.5 tabular-nums" title="Population">
-                        <Icon icon="game-icons:person" className="text-sm" />
-                        <span>{Math.floor(state.population.total)}</span>
-                    </div>
+                    </span>
+                    <span className="text-[#33d6a6] font-bold flex items-center gap-0.5 tabular-nums" title="Food">
+                        <PixelIcon name="wheat" size={14} color="#33d6a6" />
+                        {Math.floor(state.resources.food)}
+                    </span>
+                    <span className="text-[#f48c25] font-bold flex items-center gap-0.5 tabular-nums" title="Timber">
+                        <PixelIcon name="wood" size={14} color="#f48c25" />
+                        {Math.floor(state.resources.wood)}
+                    </span>
+                    <span className="text-[#cc33aa] font-bold flex items-center gap-0.5 tabular-nums" title="Shards">
+                        <PixelIcon name="shard" size={14} color="#cc33aa" />
+                        {Math.floor(state.resources.shards)}
+                    </span>
+                    <span className="text-[#e8eef5] font-bold flex items-center gap-0.5 tabular-nums" title="Population">
+                        <PixelIcon name="pop" size={14} color="#e8eef5" />
+                        {Math.floor(state.population.total)}
+                    </span>
                 </div>
 
                 <button
                     type="button"
                     onClick={onMenu}
                     aria-label="Return to main menu"
-                    className="bg-[#232338] px-2 py-0.5 text-[0.65rem] text-[#e8eef5] border-2 border-[#5a607a] rounded-none font-bold uppercase cursor-pointer hover:bg-[#33d6a6] hover:text-[#07070c] hover:border-[#e8eef5] shadow-[2px_2px_0_#07070c]"
+                    className="bg-[#232338] px-1.5 py-0.5 border border-[#5a607a] cursor-pointer hover:bg-[#33d6a6] hover:text-[#07070c]"
                 >
-                    <Icon icon="game-icons:exit-door" className="text-sm align-middle" />
+                    <PixelIcon name="exit" size={15} color="#e8eef5" />
                 </button>
             </header>
 
-            {/* Era & Proactive Warning Strip */}
-            <div className="flex items-center justify-between gap-1.5 px-2 py-1 bg-[#141422] border border-[#232338] text-[0.58rem] font-bold uppercase tracking-wider shrink-0">
-                <span className="text-[#8b9bb4] whitespace-nowrap">{era}</span>
-                <div className="flex items-center gap-1 flex-wrap justify-end">
-                    {warnings.map(w => (
-                        <span
-                            key={w.id}
-                            className={`px-1 py-0.5 border leading-none ${
-                                w.color === 'red'
-                                    ? 'bg-[#7a131c] border-[#e03c28] text-[#e8eef5]'
-                                    : w.color === 'pink'
-                                      ? 'bg-[#2c1428] border-[#cc33aa] text-[#cc33aa]'
-                                      : 'bg-[#232338] border-[#f48c25] text-[#f48c25]'
-                            }`}
-                        >
-                            ! {w.label}
-                        </span>
-                    ))}
-                </div>
-            </div>
-
-            {/* Pixel Tab Nav */}
-            <nav className="flex gap-1.5 shrink-0">
-                <NavButton
-                    active={activeTab === 'GAME'}
-                    onClick={() => setActiveTab('GAME')}
-                    icon="game-icons:castle"
-                    label="FORT"
-                />
-                <NavButton
-                    active={activeTab === 'MAP'}
-                    onClick={() => setActiveTab('MAP')}
-                    icon="game-icons:radar-sweep"
-                    label="SCAN"
-                />
-                <NavButton
-                    active={activeTab === 'LOG'}
-                    onClick={() => setActiveTab('LOG')}
-                    icon="game-icons:notebook"
-                    label="LOGS"
-                />
-                <NavButton
-                    active={activeTab === 'TECH'}
-                    onClick={() => setActiveTab('TECH')}
-                    icon="game-icons:bookshelf"
-                    label="TECH"
-                    badge={showTechBadge}
-                    badgeTitle="Scientists are idle — select research"
-                />
-            </nav>
-
+            {/* Main View Content */}
             <div className="flex-1 flex flex-col overflow-hidden min-h-0">
-                {activeTab === 'GAME' && (
-                    <div className="overflow-y-auto pb-4 flex flex-col gap-2 custom-scrollbar">
-                        <VisualFortress state={state} />
+                {activeTab === 'BASTION' && (
+                    <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+                        {/* Large Edge-to-Edge Pixel Viewport */}
+                        <div className="relative">
+                            <VisualFortress
+                                state={state}
+                                sceneMode={showGateScene ? 'gate' : 'bastion'}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowGateScene(v => !v)}
+                                className="absolute top-2 right-2 z-20 px-1.5 py-0.5 bg-[#07070c] border-2 border-[#5a607a] text-[#e8eef5] text-[0.54rem] font-bold uppercase cursor-pointer hover:border-[#cc33aa] hover:text-[#ffd94a] flex items-center gap-1"
+                                title="Toggle Bastion / Gate View"
+                            >
+                                <PixelIcon name={showGateScene ? 'bastion' : 'gate'} size={13} color={showGateScene ? '#33d6a6' : '#cc33aa'} />
+                                {showGateScene ? 'BASTION' : 'GATE'}
+                            </button>
+                        </div>
 
-                        {/* Hull Integrity & Turn Action Panel */}
-                        <div className="p-2 bg-[#141422] border-2 border-[#3a3d56] rounded-none shadow-[2px_2px_0_#07070c]">
-                            <div className="mb-2">
-                                <div className="flex justify-between items-center text-[0.65rem] font-bold uppercase mb-1">
-                                    <span className="text-[#8b9bb4]">HULL INTEGRITY</span>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-[#e8eef5] tabular-nums">
-                                            {Math.floor(state.wallHealth)} / {state.maxWallHealth}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={onReinforce}
-                                            disabled={!canReinforce}
-                                            title={`Spend ${REINFORCE_WOOD_COST} Timber to repair +${REINFORCE_HULL_GAIN} Hull`}
-                                            className="px-1.5 py-0.5 text-[0.55rem] font-bold uppercase border border-[#f48c25] bg-[#232338] text-[#f48c25] cursor-pointer hover:bg-[#f48c25] hover:text-[#07070c] disabled:opacity-40 disabled:cursor-not-allowed"
-                                        >
-                                            +{REINFORCE_HULL_GAIN} ({REINFORCE_WOOD_COST}T)
-                                        </button>
-                                    </div>
-                                </div>
-                                <div className="flex gap-[2px] h-2.5 bg-[#07070c] p-[2px] border-2 border-[#3a3d56]">
+                        {/* Minimal Era & Warning Strip */}
+                        <div className="flex items-center justify-between gap-1 px-2 py-1 bg-[#141422] border-b border-[#232338] text-[0.55rem] font-bold uppercase tracking-wider shrink-0">
+                            <span className="text-[#8b9bb4] truncate">{era}</span>
+                            <div className="flex items-center gap-1">
+                                {warnings.map(w => (
+                                    <span
+                                        key={w.id}
+                                        className={`px-1 py-[1px] border leading-none ${
+                                            w.color === 'red'
+                                                ? 'bg-[#7a131c] border-[#e03c28] text-[#e8eef5]'
+                                                : w.color === 'pink'
+                                                  ? 'bg-[#2c1428] border-[#cc33aa] text-[#cc33aa]'
+                                                  : 'bg-[#232338] border-[#f48c25] text-[#f48c25]'
+                                        }`}
+                                    >
+                                        ! {w.label}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Minimal Action Focus Panel: Hull + Next Turn + Threat */}
+                        <div className="p-2.5 flex flex-col gap-2">
+                            {/* Hull Bar */}
+                            <div className="flex items-center gap-2">
+                                <span className="text-[0.58rem] font-bold text-[#8b9bb4] uppercase w-9">HULL</span>
+                                <div className="flex-1 flex gap-[2px] h-2 bg-[#07070c] p-[1px] border border-[#3a3d56]">
                                     {Array.from({ length: HULL_SEGMENTS }, (_, idx) => (
                                         <div
                                             key={idx}
@@ -220,67 +188,178 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                         />
                                     ))}
                                 </div>
+                                <span className="text-[0.6rem] font-bold text-[#e8eef5] tabular-nums w-12 text-right">
+                                    {Math.floor(state.wallHealth)}/{state.maxWallHealth}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={onReinforce}
+                                    disabled={!canReinforce}
+                                    title={`+${REINFORCE_HULL_GAIN} Hull (${REINFORCE_WOOD_COST} Timber)`}
+                                    className="px-1.5 py-0.5 text-[0.52rem] font-bold border border-[#f48c25] bg-[#141422] text-[#f48c25] cursor-pointer hover:bg-[#f48c25] hover:text-[#07070c] disabled:opacity-35 disabled:cursor-not-allowed"
+                                >
+                                    +{REINFORCE_HULL_GAIN}
+                                </button>
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-1.5 border-t-2 border-[#232338]">
+                            {/* Primary NEXT TURN Row */}
+                            <div className="flex items-center justify-between gap-2 bg-[#141422] border-2 border-[#3a3d56] p-2">
                                 <button
                                     type="button"
                                     onClick={onNextTurn}
                                     disabled={state.gameOver}
-                                    className="px-4 py-2.5 bg-[#33d6a6] text-[#07070c] border-2 border-[#e8eef5] rounded-none text-[0.8rem] font-bold cursor-pointer uppercase tracking-wider shrink-0 shadow-[2px_2px_0_#07070c] hover:bg-[#e8eef5] active:translate-x-[1px] active:translate-y-[1px] disabled:bg-[#232338] disabled:text-[#5a607a] disabled:border-[#3a3d56] disabled:cursor-not-allowed disabled:shadow-none"
+                                    className="px-5 py-3 bg-[#33d6a6] text-[#07070c] border-2 border-[#e8eef5] text-[0.82rem] font-bold cursor-pointer uppercase tracking-wider shrink-0 shadow-[2px_2px_0_#07070c] hover:bg-[#e8eef5] active:translate-x-[1px] active:translate-y-[1px] disabled:bg-[#232338] disabled:text-[#5a607a] disabled:border-[#3a3d56] disabled:cursor-not-allowed"
                                 >
                                     {state.gameOver ? 'SIGNAL LOST' : 'NEXT TURN'}
                                 </button>
 
-                                <div className="flex-1 text-right flex flex-col items-end min-w-0 gap-0.5">
-                                    <div className="text-[0.68rem] font-bold uppercase text-[#e03c28] whitespace-nowrap">
-                                        VOID THREAT: {state.demonStrength.toFixed(1)}
-                                    </div>
-                                    <div className="text-[#8b9bb4] text-[0.58rem] leading-tight break-words max-w-full">
-                                        {state.scoutReport}
+                                <div className="flex-1 text-right flex flex-col items-end min-w-0 gap-1">
+                                    <div className="flex items-center gap-1 text-[0.66rem] font-bold uppercase text-[#e03c28]">
+                                        <PixelIcon name="skull" size={14} color="#e03c28" />
+                                        <span>{state.demonStrength.toFixed(1)}</span>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={onBanish}
                                         disabled={state.gameOver || state.resources.shards < effectiveBanishCost}
-                                        className="bg-[#2c1428] border-2 border-[#cc33aa] text-[#cc33aa] rounded-none px-2 py-0.5 text-[0.62rem] cursor-pointer font-bold uppercase shadow-[2px_2px_0_#07070c] hover:bg-[#cc33aa] hover:text-[#07070c] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none whitespace-nowrap"
-                                        title={`Cost: ${effectiveBanishCost} Shards${hasArcaneStudies ? ' (Void Theory -20%)' : ''} · Est. -${banishEstimate} threat (min 5, 12%)`}
+                                        className="bg-[#2c1428] border border-[#cc33aa] text-[#cc33aa] px-2 py-0.5 text-[0.58rem] cursor-pointer font-bold uppercase hover:bg-[#cc33aa] hover:text-[#07070c] disabled:opacity-35 disabled:cursor-not-allowed"
                                     >
                                         PURGE -{banishEstimate} ({effectiveBanishCost}S)
                                     </button>
                                 </div>
                             </div>
+
+                            {/* Compact Latest Log Line */}
+                            <div className="text-[0.6rem] text-[#8b9bb4] bg-[#141422] border border-[#232338] px-2 py-1.5 truncate">
+                                <span className="text-[#33d6a6] mr-1">&gt;</span>
+                                {state.scoutReport}
+                            </div>
+
+                            {/* Quick Stance Control */}
+                            <DefenseControls
+                                currentStance={state.stance}
+                                hero={state.hero}
+                                onSetStance={onSetStance}
+                            />
                         </div>
+                    </div>
+                )}
 
-                        <DefenseControls
-                            currentStance={state.stance}
-                            hero={state.hero}
-                            onSetStance={onSetStance}
-                        />
+                {activeTab === 'CREW' && (
+                    <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+                        <div className="relative w-full aspect-[16/9] border-b-2 border-[#3a3d56] shrink-0 bg-[#07070c]">
+                            <PixelCanvas
+                                mode="fortress"
+                                sceneMode="crew"
+                                state={state}
+                                className="w-full h-full object-cover block"
+                            />
+                            <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-[#07070c] border-2 border-[#ffd94a] text-[#ffd94a] text-[0.56rem] font-bold uppercase">
+                                COURTYARD · {Math.floor(state.population.total)} CREW
+                            </div>
+                        </div>
+                        <div className="p-2">
+                            <Allocation
+                                state={state}
+                                allocation={state.allocation}
+                                onAllocate={onAllocate}
+                                isProcessing={state.gameOver}
+                            />
+                        </div>
+                    </div>
+                )}
 
-                        <Allocation
+                {activeTab === 'SCAN' && (
+                    <div className="flex-1 flex flex-col p-2 min-h-0">
+                        <MapScreen
                             state={state}
-                            allocation={state.allocation}
-                            onAllocate={onAllocate}
-                            isProcessing={state.gameOver}
+                            onInspectGate={() => {
+                                setShowGateScene(true);
+                                setActiveTab('BASTION');
+                            }}
                         />
                     </div>
                 )}
 
-                {activeTab === 'MAP' && <MapScreen state={state} />}
+                {activeTab === 'FORGE' && (
+                    <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+                        <div className="relative w-full aspect-[16/9] border-b-2 border-[#3a3d56] shrink-0 bg-[#07070c]">
+                            <PixelCanvas
+                                mode="fortress"
+                                sceneMode="forge"
+                                state={state}
+                                className="w-full h-full object-cover block"
+                            />
+                            <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-[#07070c] border-2 border-[#33d6a6] text-[#33d6a6] text-[0.56rem] font-bold uppercase">
+                                INCENDIUM CORE
+                            </div>
+                        </div>
+                        <div className="flex-1 flex flex-col min-h-0">
+                            <ResearchScreen
+                                state={state}
+                                onBack={() => setActiveTab('BASTION')}
+                                onResearch={onResearch}
+                                onIgnite={onIgnite}
+                                embedded={true}
+                            />
+                        </div>
+                    </div>
+                )}
 
-                {activeTab === 'LOG' && <EventLog logs={state.eventLog} />}
-
-                {activeTab === 'TECH' && (
-                    <ResearchScreen
-                        state={state}
-                        onBack={() => setActiveTab('GAME')}
-                        onResearch={onResearch}
-                        onIgnite={onIgnite}
-                        embedded={true}
-                    />
+                {activeTab === 'LOGS' && (
+                    <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+                        <div className="relative w-full aspect-[16/9] border-b-2 border-[#3a3d56] shrink-0 bg-[#07070c]">
+                            <PixelCanvas
+                                mode="fortress"
+                                sceneMode="archives"
+                                state={state}
+                                className="w-full h-full object-cover block"
+                            />
+                            <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-[#07070c] border-2 border-[#ffd94a] text-[#ffd94a] text-[0.56rem] font-bold uppercase">
+                                BASTION ARCHIVES
+                            </div>
+                        </div>
+                        <div className="flex-1 flex flex-col min-h-0">
+                            <EventLog logs={state.eventLog} embedded={true} />
+                        </div>
+                    </div>
                 )}
             </div>
+
+            {/* Bottom Pixel View Switcher */}
+            <nav className="flex gap-1 p-1.5 bg-[#07070c] border-t-2 border-[#3a3d56] shrink-0">
+                <NavButton
+                    active={activeTab === 'BASTION'}
+                    onClick={() => setActiveTab('BASTION')}
+                    icon="bastion"
+                    label="BASTION"
+                />
+                <NavButton
+                    active={activeTab === 'CREW'}
+                    onClick={() => setActiveTab('CREW')}
+                    icon="crew"
+                    label="CREW"
+                />
+                <NavButton
+                    active={activeTab === 'SCAN'}
+                    onClick={() => setActiveTab('SCAN')}
+                    icon="scan"
+                    label="SCAN"
+                />
+                <NavButton
+                    active={activeTab === 'FORGE'}
+                    onClick={() => setActiveTab('FORGE')}
+                    icon="tech"
+                    label="FORGE"
+                    badge={showTechBadge}
+                />
+                <NavButton
+                    active={activeTab === 'LOGS'}
+                    onClick={() => setActiveTab('LOGS')}
+                    icon="log"
+                    label="LOGS"
+                />
+            </nav>
         </div>
     );
 };

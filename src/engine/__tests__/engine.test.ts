@@ -24,7 +24,7 @@ import type { GameState } from '../types.ts';
 
 describe('Engine Unit Tests', () => {
     it('creates valid initial state for every difficulty', () => {
-        for (const diff of ['RECRUIT', 'VETERAN', 'COMMANDER', 'LEGEND'] as const) {
+        for (const diff of ['RECRUIT', 'VETERAN', 'LEGEND'] as const) {
             const state = createInitialState(diff);
             assert.equal(state.difficulty, diff);
             assert.equal(state.turn, 1);
@@ -300,7 +300,7 @@ describe('Engine Unit Tests', () => {
 
     it('progresses hell gates with threat and final stand', () => {
         let state: GameState = {
-            ...createInitialState('COMMANDER'),
+            ...createInitialState('VETERAN'),
             demonStrength: 10,
             wallHealth: 10000,
             maxWallHealth: 10000,

@@ -80,7 +80,7 @@ describe('System Architecture Proofs', () => {
 
     it('PROOF 2: Deep immutability — engine functions never mutate input state', () => {
         const rng = createRng(1337);
-        let state = deepFreeze(createInitialState('COMMANDER'));
+        let state = deepFreeze(createInitialState('VETERAN'));
 
         for (let i = 0; i < 20 && !state.gameOver; i++) {
             const techId = TECH_IDS[Math.floor(rng() * TECH_IDS.length)]!;

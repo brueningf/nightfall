@@ -43,7 +43,7 @@ function createThrowingStorage(): StorageLike {
 describe('Persistence Proof Suite', () => {
     it('round-trips valid game states losslessly', () => {
         const storage = createMemoryStorage();
-        let state = createInitialState('COMMANDER');
+        let state = createInitialState('VETERAN');
         state = processTurn(state, { farmers: 40, miners: 20, soldiers: 20 }, 'MAN_THE_WALLS');
 
         assert.equal(saveGame(state, storage), true);
@@ -105,7 +105,7 @@ describe('Persistence Proof Suite', () => {
     it('handles corrupted JSON stored directly under SAVE_KEY', () => {
         const storage = createMemoryStorage();
         storage.setItem(SAVE_KEY, '{corrupted');
-        assert.equal(hasSaveGame(storage), true);
+        assert.equal(hasSaveGame(storage), false);
         assert.equal(loadGame(storage), null);
     });
 });

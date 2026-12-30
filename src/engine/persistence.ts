@@ -27,6 +27,13 @@ export function serializeGameState(state: GameState): string {
 export function deserializeGameState(serialized: string): GameState | null {
     try {
         const parsed: unknown = JSON.parse(serialized);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const candidate = parsed as Record<string, unknown>;
+            // Migrate legacy 'COMMANDER' saves cleanly to 'VETERAN' after reducing to 3 difficulties.
+            if (candidate.difficulty === 'COMMANDER') {
+                candidate.difficulty = 'VETERAN';
+            }
+        }
         if (!isValidGameState(parsed)) {
             return null;
         }
@@ -62,7 +69,13 @@ export function loadGame(storage: StorageLike | null = getDefaultStorage()): Gam
 export function hasSaveGame(storage: StorageLike | null = getDefaultStorage()): boolean {
     if (!storage) return false;
     try {
-        return storage.getItem(SAVE_KEY) !== null;
+        const serialized = storage.getItem(SAVE_KEY);
+        if (!serialized) return false;
+        const loaded = deserializeGameState(serialized);
+        if (!loaded || loaded.gameOver) {
+            return false;
+        }
+        return true;
     } catch {
         return false;
     }

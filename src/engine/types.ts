@@ -75,7 +75,7 @@ export interface GameNotification {
     readonly turn: number;
 }
 
-export const DIFFICULTIES = ['RECRUIT', 'VETERAN', 'COMMANDER', 'LEGEND'] as const;
+export const DIFFICULTIES = ['RECRUIT', 'VETERAN', 'LEGEND'] as const;
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
 

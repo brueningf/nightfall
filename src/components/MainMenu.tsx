@@ -127,7 +127,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         <div className="text-[#8b9bb4] text-[10px] font-bold mb-2 uppercase tracking-[0.18em]">
                             Difficulty
                         </div>
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-3 gap-1.5">
                             {DIFFICULTIES.map(diff => {
                                 const isSelected = selectedDiff === diff;
                                 return (

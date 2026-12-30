@@ -2,7 +2,8 @@ import React from 'react';
 import { IGNITION_SHARD_COST, TECH_CHAINS } from '../engine/constants';
 import { getKnowledgeYieldPerScientist } from '../engine/engine';
 import type { GameState, TechId } from '../engine/types';
-import { Icon } from '@iconify/react';
+import { PixelIcon } from './PixelIcons';
+import type { PixelIconName } from './PixelIcons';
 
 interface ResearchScreenProps {
     state: GameState;
@@ -14,15 +15,15 @@ interface ResearchScreenProps {
 
 const PROGRESS_SEGMENTS = 12;
 
-const TECH_ICONS: Readonly<Record<TechId, string>> = {
-    CROP_ROTATION: 'game-icons:sprout',
-    MASONRY: 'game-icons:brick-wall',
-    STEEL_WEAPONS: 'game-icons:laser-blast',
-    ARCANE_STUDIES: 'game-icons:black-book',
-    HEAVY_PLOW: 'game-icons:cloud-download',
-    IRON_ARMOR: 'game-icons:armor-vest',
-    OBSIDIAN_WALLS: 'game-icons:stone-wall',
-    CORE_STABILIZATION: 'game-icons:sun',
+const TECH_ICONS: Readonly<Record<TechId, PixelIconName>> = {
+    CROP_ROTATION: 'wheat',
+    MASONRY: 'wall',
+    STEEL_WEAPONS: 'rifle',
+    ARCANE_STUDIES: 'book',
+    HEAVY_PLOW: 'cloud',
+    IRON_ARMOR: 'armor',
+    OBSIDIAN_WALLS: 'obsidian',
+    CORE_STABILIZATION: 'sun',
 };
 
 export const ResearchScreen: React.FC<ResearchScreenProps> = ({ state, onBack, onResearch, onIgnite, embedded }) => {
@@ -32,13 +33,13 @@ export const ResearchScreen: React.FC<ResearchScreenProps> = ({ state, onBack, o
         <div
             className={`flex flex-col text-[#e8eef5] overflow-hidden min-h-0 font-mono ${
                 embedded
-                    ? 'flex-1 w-full bg-[#07070c] border-2 border-[#3a3d56] shadow-[2px_2px_0_#07070c]'
+                    ? 'flex-1 w-full bg-[#07070c]'
                     : 'h-full bg-[#07070c]'
             }`}
         >
             <header className="flex justify-between items-center shrink-0 bg-[#141422] border-b-2 border-[#3a3d56] px-2.5 py-1.5">
                 <div className="flex items-center gap-2">
-                    <Icon icon="game-icons:archive-research" className="text-[#33d6a6] text-lg shrink-0" />
+                    <PixelIcon name="tech" size={16} color="#33d6a6" />
                     <h2 className="text-[0.8rem] m-0 text-[#e8eef5] tracking-widest font-bold uppercase">
                         TECHNOLOGY
                     </h2>
@@ -50,14 +51,14 @@ export const ResearchScreen: React.FC<ResearchScreenProps> = ({ state, onBack, o
                         aria-label="Back to fortress"
                         className="px-2 py-0.5 bg-[#232338] border-2 border-[#3a3d56] text-[#e8eef5] text-[0.7rem] font-bold uppercase cursor-pointer hover:border-[#33d6a6] hover:text-[#33d6a6]"
                     >
-                        <Icon icon="game-icons:exit-door" className="text-base align-middle" />
+                        <PixelIcon name="exit" size={14} color="currentColor" />
                     </button>
                 )}
             </header>
 
             <div className="flex justify-between items-center shrink-0 bg-[#07070c] px-2.5 py-1.5 text-[0.65rem] border-b-2 border-[#232338] gap-2">
                 <div className="flex items-center gap-1.5 text-[#8b9bb4]">
-                    <Icon icon="game-icons:test-tubes" className="text-[#ffd94a]" />
+                    <PixelIcon name="tech" size={15} color="#ffd94a" />
                     <span className="uppercase">OUTPUT:</span>
                     <strong className="text-[#ffd94a]">{dailyOutput.toFixed(1)}/d</strong>
                 </div>
@@ -148,7 +149,7 @@ export const ResearchScreen: React.FC<ResearchScreenProps> = ({ state, onBack, o
                                               : 'border-[#3a3d56] text-[#8b9bb4]'
                                     }`}
                                 >
-                                    <Icon icon={TECH_ICONS[tech.id]} />
+                                    <PixelIcon name={TECH_ICONS[tech.id]} size={24} color="currentColor" />
                                 </div>
 
                                 <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">

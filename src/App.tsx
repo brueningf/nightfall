@@ -222,14 +222,18 @@ function App() {
         const normalized = normalizeAllocation(newPolicy);
         setGameState(prev => {
             const wasmNext = isWasmSimSynced() ? wasmSetAllocation(prev, normalized) : null;
-            return wasmNext ?? { ...prev, allocation: normalized };
+            const next = wasmNext ?? { ...prev, allocation: normalized };
+            saveGame(next);
+            return next;
         });
     }, []);
 
     const handleStance = useCallback((stance: DefenseStance) => {
         setGameState(prev => {
             const wasmNext = isWasmSimSynced() ? wasmSetStance(prev, stance) : null;
-            return wasmNext ?? { ...prev, stance };
+            const next = wasmNext ?? { ...prev, stance };
+            saveGame(next);
+            return next;
         });
     }, []);
 
@@ -262,7 +266,7 @@ function App() {
         <div className="flex h-full w-full justify-center bg-[#07070c]">
             <div
                 data-wasm-ready={wasmReady ? 'true' : 'false'}
-                className={`flex flex-col h-full w-full bg-[#07070c] relative overflow-hidden md:max-w-[540px] md:border-x-2 md:border-[#3a3d56] md:shadow-[0_0_0_2px_#141422,0_0_0_4px_#07070c] ${isShaking ? 'shake' : ''}`}
+                className={`flex flex-col h-full w-full bg-[#07070c] relative overflow-hidden md:max-w-[640px] md:border-x-2 md:border-[#3a3d56] md:shadow-[0_0_0_2px_#141422,0_0_0_4px_#07070c] ${isShaking ? 'shake' : ''}`}
             >
                 {screen === 'MENU' && (
                     <MainMenu
