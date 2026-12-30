@@ -16,37 +16,9 @@ import {
 } from './types.ts';
 
 const SCALE = 1000;
-export const FRAME_WIDTH = 160;
-export const FRAME_HEIGHT = 90;
-export const FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT * 4;
 
 interface NightfallWasmExports {
     memory: WebAssembly.Memory;
-
-    // Pixel art framebuffer API
-    nf_frame_ptr: () => number;
-    nf_frame_len: () => number;
-    nf_frame_width: () => number;
-    nf_frame_height: () => number;
-    nf_render_menu: (frame: number) => void;
-    nf_render_fortress: (frame: number) => void;
-    nf_render_fortress_params: (
-        turn: number,
-        wallHealth: number,
-        maxWallHealth: number,
-        farmers: number,
-        miners: number,
-        soldiers: number,
-        scientists: number,
-        heroReady: number,
-        stance: number,
-        finalStandActive: number,
-        finalStandTurns: number,
-        demonStrengthInt: number,
-        gameOver: number,
-        victory: number,
-        frame: number,
-    ) => void;
 
     // Simulation commands
     nf_init: (difficulty: number) => void;
@@ -83,6 +55,8 @@ interface NightfallWasmExports {
         victory: number,
     ) => void;
     nf_set_tech_progress_milli: (techId: number, progressMilli: bigint) => void;
+    nf_set_wood_milli?: (woodMilli: bigint) => void;
+    nf_set_gate_state?: (index: number, activity: number, status: number) => void;
 
     // Scalar state getters
     nf_get_turn: () => number;
@@ -191,15 +165,6 @@ function appendNotifications(
     return [...existing, ...added].slice(-MAX_NOTIFICATIONS_LENGTH);
 }
 
-function readFramebufferCopy(exports: NightfallWasmExports): Uint8ClampedArray<ArrayBuffer> {
-    const ptr = exports.nf_frame_ptr() >>> 0;
-    const len = exports.nf_frame_len() >>> 0;
-    const view = new Uint8ClampedArray(exports.memory.buffer, ptr, len);
-    const copy = new Uint8ClampedArray(len);
-    copy.set(view);
-    return copy;
-}
-
 /**
  * Loads and instantiates the NightFall Rust/WASM module once.
  * Uses streaming instantiation with an ArrayBuffer fallback for MIME compatibility.
@@ -233,12 +198,11 @@ export function initWasm(): Promise<boolean> {
 
             const exports = instance.exports as unknown as NightfallWasmExports;
             if (
-                typeof exports.nf_render_menu !== 'function' ||
-                typeof exports.nf_render_fortress_params !== 'function' ||
-                typeof exports.nf_frame_ptr !== 'function' ||
-                typeof exports.nf_frame_len !== 'function'
+                typeof exports.nf_init !== 'function' ||
+                typeof exports.nf_process_turn !== 'function' ||
+                typeof exports.nf_set_state_core !== 'function'
             ) {
-                console.warn('NightFall WASM module missing expected pixel-art exports.');
+                console.warn('NightFall WASM module missing expected simulation exports.');
                 return false;
             }
 
@@ -256,44 +220,6 @@ export function initWasm(): Promise<boolean> {
 
 export function isWasmReady(): boolean {
     return wasmExports !== null;
-}
-
-/**
- * Renders the 160x90 animated menu backdrop from the Rust/WASM pixel-art engine.
- * Returns a standalone copy of the RGBA framebuffer safe for ImageData.
- */
-export function renderMenuFrame(frame: number): Uint8ClampedArray | null {
-    const exports = wasmExports;
-    if (!exports) return null;
-    exports.nf_render_menu(frame >>> 0);
-    return readFramebufferCopy(exports);
-}
-
-/**
- * Renders the 160x90 animated fortress view directly from the provided GameState.
- * Returns a standalone copy of the RGBA framebuffer safe for ImageData.
- */
-export function renderFortressFrame(state: GameState, frame: number): Uint8ClampedArray | null {
-    const exports = wasmExports;
-    if (!exports) return null;
-    exports.nf_render_fortress_params(
-        toUint32(state.turn),
-        toUint32(state.wallHealth),
-        toUint32(state.maxWallHealth),
-        toUint32(state.population.farmers),
-        toUint32(state.population.miners),
-        toUint32(state.population.soldiers),
-        toUint32(state.population.scientists),
-        state.hero.status === 'READY' ? 1 : 0,
-        STANCE_TO_NUM[state.stance],
-        state.finalStand.active ? 1 : 0,
-        toUint32(state.finalStand.turnsRemaining),
-        toUint32(state.demonStrength),
-        state.gameOver ? 1 : 0,
-        state.victory ? 1 : 0,
-        frame >>> 0,
-    );
-    return readFramebufferCopy(exports);
 }
 
 /**
@@ -471,6 +397,13 @@ export function syncStateToWasm(state: GameState): boolean {
         const techId = TECH_IDS[i];
         if (!techId) continue;
         exports.nf_set_tech_progress_milli(i, toMilli(state.researchProgress[techId]));
+    }
+
+    if (typeof exports.nf_set_gate_state === 'function') {
+        state.hellGates.forEach((gate, i) => {
+            const statusNum = gate.status === 'ERUPTING' ? 2 : gate.status === 'ACTIVE' ? 1 : 0;
+            exports.nf_set_gate_state!(i, Math.round(gate.activity), statusNum);
+        });
     }
 
     wasmSimSynced = true;

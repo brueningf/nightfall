@@ -6,6 +6,22 @@ dev:
   pnpm install --frozen-lockfile
   pnpm dev
 
+# Rebuild Rust/WASM simulation module
+build-wasm:
+  pnpm build:wasm
+
+# Run Rust unit tests
+test-rust:
+  cargo test --manifest-path rust/Cargo.toml
+
+# Run full verification suite (Rust tests + TS tests + typecheck + lint + build)
+check:
+  cargo test --manifest-path rust/Cargo.toml
+  pnpm test
+  pnpm typecheck
+  pnpm lint
+  pnpm build
+
 # Build production bundle
 build:
   pnpm build
@@ -26,10 +42,6 @@ typecheck:
 lint:
   pnpm lint
 
-# Format code
-fmt:
-  @echo "Add formatter if configured"
-
 # Start Docker services
 up:
   docker compose up -d
@@ -40,4 +52,4 @@ down:
 
 # Remove build and cache artifacts
 clean:
-  rm -rf node_modules dist
+  rm -rf node_modules dist rust/target

@@ -156,7 +156,17 @@ pub fn validate_invariants(state: &GameState) -> Vec<InvariantViolation> {
         }
     }
 
-    // 10. End states
+    // 10. Hell gate activity bounds
+    for (i, gate) in state.hell_gates.iter().enumerate() {
+        if gate.activity > 100 {
+            v.push(InvariantViolation {
+                code: "INVALID_GATE_ACTIVITY",
+                message: format!("hell_gates[{i}].activity must be in 0..=100, got {}", gate.activity),
+            });
+        }
+    }
+
+    // 11. End states
     if state.victory && !state.game_over {
         v.push(InvariantViolation {
             code: "VICTORY_WITHOUT_GAME_OVER",

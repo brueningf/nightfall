@@ -5,8 +5,6 @@ import { calculatePopulationBreakdown, normalizeAllocation } from './engine.ts';
 
 export type CommanderRank = 'WARDEN' | 'CAPTAIN' | 'HIGH MARSHAL' | 'SUNBEARER';
 
-export type HeroSpecialization = 'BULWARK' | 'VANGUARD' | 'ARCANIST';
-
 export interface CycleEventChoice {
     readonly id: 'A' | 'B';
     readonly label: string;

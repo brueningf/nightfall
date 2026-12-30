@@ -81,8 +81,8 @@ export function validateGameStateInvariants(state: GameState): InvariantViolatio
         ['miners', am],
         ['soldiers', as],
     ] as const) {
-        if (!isFiniteNumber(val) || val < 0 || val > 100) {
-            v.push({ code: 'INVALID_ALLOCATION_BOUND', message: `allocation.${k} must be in [0, 100], got ${val}` });
+        if (!Number.isInteger(val) || val < 0 || val > 100) {
+            v.push({ code: 'INVALID_ALLOCATION_BOUND', message: `allocation.${k} must be an integer in [0, 100], got ${val}` });
         }
     }
     if (af + am + as > 100) {
@@ -174,6 +174,28 @@ export function validateGameStateInvariants(state: GameState): InvariantViolatio
     // End states
     if (state.victory && !state.gameOver) {
         v.push({ code: 'VICTORY_WITHOUT_GAME_OVER', message: 'victory cannot be true while gameOver is false' });
+    }
+
+    // Hell gates
+    for (let i = 0; i < state.hellGates.length; i++) {
+        const gate = state.hellGates[i]!;
+        if (!isFiniteNumber(gate.activity) || gate.activity < 0 || gate.activity > 100) {
+            v.push({
+                code: 'INVALID_GATE_ACTIVITY',
+                message: `hellGates[${i}].activity must be in [0, 100], got ${gate.activity}`,
+            });
+        }
+    }
+
+    // Hell gates
+    for (let i = 0; i < state.hellGates.length; i++) {
+        const gate = state.hellGates[i]!;
+        if (!isFiniteNumber(gate.activity) || gate.activity < 0 || gate.activity > 100) {
+            v.push({
+                code: 'INVALID_GATE_ACTIVITY',
+                message: `hellGates[${i}].activity must be in [0, 100], got ${gate.activity}`,
+            });
+        }
     }
 
     // Final stand

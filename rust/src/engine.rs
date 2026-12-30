@@ -352,6 +352,8 @@ pub fn process_turn(state: &mut GameState) -> bool {
     let production = calculate_production(state);
     state.resources.food_milli += production.food * SCALE;
     state.resources.shards_milli += production.shards * SCALE;
+    // Miners salvage Timber each cycle to keep wood active as a fortification resource.
+    state.resources.wood_milli += state.population.miners as i64 * SCALE;
 
     // Research progress
     if let Some(active_id) = state.active_research_id {
@@ -369,10 +371,16 @@ pub fn process_turn(state: &mut GameState) -> bool {
                 state.techs[idx].unlocked = true;
                 state.active_research_id = None;
 
-                // Apply maxWallHealth tech bonuses immediately when unlocked
+                // Apply maxWallHealth tech bonuses relative to current max_wall_health
+                // so permanent bonuses (e.g. BLUEPRINT event) are preserved.
                 if matches!(active_id, TechId::Masonry | TechId::ObsidianWalls) {
                     let old_max = state.max_wall_health;
-                    let new_max = compute_max_wall_health(&state.techs);
+                    let mult_milli = if active_id == TechId::Masonry {
+                        MASONRY_MOD_MILLI
+                    } else {
+                        OBSIDIAN_WALLS_MOD_MILLI
+                    };
+                    let new_max = (mul_milli(old_max as i64 * SCALE, mult_milli) / SCALE).max(1) as u32;
                     state.max_wall_health = new_max;
                     let bonus = new_max.saturating_sub(old_max);
                     state.wall_health = state.wall_health.saturating_add(bonus).min(new_max);

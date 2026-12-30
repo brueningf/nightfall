@@ -46,7 +46,9 @@ function App() {
 
     const timeoutsRef = useRef<number[]>([]);
     const gameStateRef = useRef<GameState>(gameState);
-    gameStateRef.current = gameState;
+    useEffect(() => {
+        gameStateRef.current = gameState;
+    }, [gameState]);
 
     const clearPendingTimeouts = useCallback(() => {
         for (const id of timeoutsRef.current) {
@@ -153,24 +155,8 @@ function App() {
         if (prev.gameOver) return;
         audioController.playTurnEnd();
 
-        const baseNext = (isWasmSimSynced() ? wasmProcessTurn(prev) : null)
+        const next = (isWasmSimSynced() ? wasmProcessTurn(prev) : null)
             ?? processTurn(prev, undefined, prev.stance);
-
-        // Miners also salvage Timber each turn to keep wood active as a fortification resource.
-        const timberGain = prev.population.miners;
-        const next: GameState =
-            timberGain > 0
-                ? {
-                      ...baseNext,
-                      resources: {
-                          ...baseNext.resources,
-                          wood: baseNext.resources.wood + timberGain,
-                      },
-                  }
-                : baseNext;
-        if (timberGain > 0) {
-            syncStateToWasm(next);
-        }
 
         gameStateRef.current = next;
         setGameState(next);

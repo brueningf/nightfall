@@ -1,5 +1,5 @@
 {
-  description = "nightfall-app — Vite + TypeScript (pnpm)";
+  description = "nightfall-app — Rust/WASM engine + Vite + TypeScript (pnpm)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -15,6 +15,9 @@
           nodejs
           pnpm
           just
+          rustc
+          cargo
+          rustup
         ];
       };
     });

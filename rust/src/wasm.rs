@@ -1,8 +1,8 @@
 //! Minimal zero-dependency `#[no_mangle] pub extern "C"` WASM ABI for NightFall.
 //!
 //! All simulation state lives inside a single static cell (safe on single-threaded
-//! `wasm32-unknown-unknown`) and exposes flat scalar getters/commands plus a static
-//! RGBA framebuffer shared with JS without `serde` or `wasm-bindgen`.
+//! `wasm32-unknown-unknown`) and exposes flat scalar getters/commands without
+//! `serde` or `wasm-bindgen`.
 
 use std::cell::UnsafeCell;
 
@@ -13,9 +13,9 @@ use crate::engine::{
     set_allocation, set_stance, start_research,
 };
 use crate::invariants::validate_invariants;
-use crate::pixel_art::{self, SceneInput, FRAME_BYTES, HEIGHT, WIDTH};
 use crate::types::{
-    DefenseStance, Difficulty, FinalStandState, GameState, HeroStatus, TechId, NUM_TECHS, SCALE,
+    DefenseStance, Difficulty, FinalStandState, GameState, HellGateStatus, HeroStatus, TechId,
+    NUM_TECHS,
 };
 
 struct SyncCell<T>(UnsafeCell<T>);
@@ -32,7 +32,6 @@ impl<T> SyncCell<T> {
     }
 }
 
-static FRAMEBUFFER: SyncCell<[u8; FRAME_BYTES]> = SyncCell::new([0u8; FRAME_BYTES]);
 static ENGINE_STATE: SyncCell<Option<GameState>> = SyncCell::new(None);
 
 fn with_state_mut<R>(f: impl FnOnce(&mut GameState) -> R) -> R {
@@ -47,103 +46,6 @@ fn with_state_mut<R>(f: impl FnOnce(&mut GameState) -> R) -> R {
 
 fn with_state<R>(f: impl FnOnce(&GameState) -> R) -> R {
     with_state_mut(|s| f(s))
-}
-
-// ---------------------------------------------------------------------------
-// Framebuffer & Pixel Art Renderer ABI
-// ---------------------------------------------------------------------------
-
-#[no_mangle]
-pub extern "C" fn nf_frame_ptr() -> *const u8 {
-    unsafe { FRAMEBUFFER.get_mut().as_ptr() }
-}
-
-#[no_mangle]
-pub extern "C" fn nf_frame_len() -> usize {
-    FRAME_BYTES
-}
-
-#[no_mangle]
-pub extern "C" fn nf_frame_width() -> u32 {
-    WIDTH as u32
-}
-
-#[no_mangle]
-pub extern "C" fn nf_frame_height() -> u32 {
-    HEIGHT as u32
-}
-
-#[no_mangle]
-pub extern "C" fn nf_render_menu(frame: u32) {
-    unsafe {
-        let buf = FRAMEBUFFER.get_mut();
-        pixel_art::render_menu(frame, buf);
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn nf_render_fortress(frame: u32) {
-    let input = with_state(|s| SceneInput {
-        turn: s.turn,
-        wall_health: s.wall_health,
-        max_wall_health: s.max_wall_health,
-        farmers: s.population.farmers,
-        miners: s.population.miners,
-        soldiers: s.population.soldiers,
-        scientists: s.population.scientists,
-        hero_ready: s.hero.status == HeroStatus::Ready,
-        stance: s.stance.as_u32() as u8,
-        final_stand_active: s.final_stand.active,
-        final_stand_turns: s.final_stand.turns_remaining,
-        demon_strength_int: (s.demon_strength_milli / SCALE).max(0) as u32,
-        game_over: s.game_over,
-        victory: s.victory,
-    });
-    unsafe {
-        let buf = FRAMEBUFFER.get_mut();
-        pixel_art::render_fortress(&input, frame, buf);
-    }
-}
-
-#[no_mangle]
-#[allow(clippy::too_many_arguments)]
-pub extern "C" fn nf_render_fortress_params(
-    turn: u32,
-    wall_health: u32,
-    max_wall_health: u32,
-    farmers: u32,
-    miners: u32,
-    soldiers: u32,
-    scientists: u32,
-    hero_ready: u32,
-    stance: u32,
-    final_stand_active: u32,
-    final_stand_turns: u32,
-    demon_strength_int: u32,
-    game_over: u32,
-    victory: u32,
-    frame: u32,
-) {
-    let input = SceneInput {
-        turn,
-        wall_health,
-        max_wall_health,
-        farmers,
-        miners,
-        soldiers,
-        scientists,
-        hero_ready: hero_ready != 0,
-        stance: stance.min(2) as u8,
-        final_stand_active: final_stand_active != 0,
-        final_stand_turns,
-        demon_strength_int,
-        game_over: game_over != 0,
-        victory: victory != 0,
-    };
-    unsafe {
-        let buf = FRAMEBUFFER.get_mut();
-        pixel_art::render_fortress(&input, frame, buf);
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -273,6 +175,27 @@ pub extern "C" fn nf_set_tech_progress_milli(tech_id: u32, progress_milli: i64) 
             s.research_progress_milli[tid.index()] = progress_milli.max(0);
         });
     }
+}
+
+#[no_mangle]
+pub extern "C" fn nf_set_wood_milli(wood_milli: i64) {
+    with_state_mut(|s| {
+        s.resources.wood_milli = wood_milli.max(0);
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn nf_set_gate_state(index: u32, activity: u32, status: u32) {
+    with_state_mut(|s| {
+        if let Some(gate) = s.hell_gates.get_mut(index as usize) {
+            gate.activity = activity.min(100) as u8;
+            gate.status = match status {
+                1 => HellGateStatus::Active,
+                2 => HellGateStatus::Erupting,
+                _ => HellGateStatus::Dormant,
+            };
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------

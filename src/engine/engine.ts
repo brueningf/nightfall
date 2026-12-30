@@ -204,10 +204,6 @@ export function startResearch(currentState: GameState, techId: TechId): GameStat
     };
 }
 
-export function purchaseUpgrade(state: GameState, techId: TechId): GameState {
-    return startResearch(state, techId);
-}
-
 export function getEffectiveBanishCost(state: Pick<GameState, 'techs'>): number {
     return state.techs.ARCANE_STUDIES.unlocked ? Math.round(BANISH_COST * 0.8) : BANISH_COST;
 }
@@ -293,6 +289,7 @@ export function processTurn(
 
     let food = currentState.resources.food + production.food;
     const shards = currentState.resources.shards + production.shards;
+    const wood = currentState.resources.wood + population.miners;
 
     // Research progress
     let activeResearchId: TechId | null = currentState.activeResearchId;
@@ -527,7 +524,7 @@ export function processTurn(
         allocation,
         resources: {
             food,
-            wood: currentState.resources.wood,
+            wood,
             shards,
         },
         population,
