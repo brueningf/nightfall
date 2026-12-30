@@ -394,6 +394,7 @@ class AudioController {
 
     private startSynthLoop(track: MusicTrack): void {
         if (!this.ctx || !this.musicGain || !this.musicEnabled) return;
+        if (this.ctx.state !== 'running') return;
         this.synthStep = 0;
 
         // D minor / dark sci-fantasy step patterns (frequencies in Hz)
@@ -492,6 +493,9 @@ class AudioController {
         this.ensureContext();
         this.audioPack = pack;
         writeStorage('nightfall_audio_pack', pack);
+        this.musicEnabled = true;
+        writeStorage('nightfall_music', 'true');
+        this.applySettings();
         this.currentTrack = null;
         this.startMusic(track);
     }

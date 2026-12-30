@@ -1,5 +1,6 @@
-import type { GameState } from './types.ts';
+import type { GameState, Tech, TechId } from './types.ts';
 import { MAX_EVENT_LOG_LENGTH, MAX_POPULATION } from './types.ts';
+import { HERO_MIGHT_PER_LEVEL, HERO_XP_PER_LEVEL_MULTIPLIER } from './constants.ts';
 import { calculatePopulationBreakdown, normalizeAllocation } from './engine.ts';
 
 export type CommanderRank = 'WARDEN' | 'CAPTAIN' | 'HIGH MARSHAL' | 'SUNBEARER';
@@ -192,14 +193,32 @@ export function applyCycleEventChoice(
     let wallHealth = state.wallHealth;
     let maxWallHealth = state.maxWallHealth;
     let demonStrength = state.demonStrength;
+    let heroLevel = state.hero.level;
+    let heroMight = state.hero.might;
     let heroXp = state.hero.xp;
+    let activeResearchId = state.activeResearchId;
+    const techs = { ...state.techs } as Record<TechId, Tech>;
     const researchProgress = { ...state.researchProgress };
     let logEntry = '';
 
-    const addTechProgress = (amount: number) => {
-        if (state.activeResearchId) {
-            researchProgress[state.activeResearchId] += amount;
+    const addTechProgress = (amount: number): string => {
+        if (!activeResearchId) {
+            return 'no active research';
         }
+        const id = activeResearchId;
+        const currentTech = techs[id];
+        researchProgress[id] += amount;
+        if (!currentTech.unlocked && researchProgress[id] >= currentTech.cost) {
+            techs[id] = { ...currentTech, unlocked: true };
+            activeResearchId = null;
+            if (id === 'MASONRY' || id === 'OBSIDIAN_WALLS') {
+                const prevMax = maxWallHealth;
+                maxWallHealth = Math.round(prevMax * (id === 'MASONRY' ? 1.25 : 1.5));
+                wallHealth = Math.min(maxWallHealth, wallHealth + (maxWallHealth - prevMax));
+            }
+            return `completed ${currentTech.name}!`;
+        }
+        return `+${amount} TECH PROGRESS`;
     };
 
     switch (event.id) {
@@ -246,14 +265,23 @@ export function applyCycleEventChoice(
                     logEntry = 'EVENT: Insufficient timber to patch conduits (-10 FOOD).';
                 }
             } else {
-                addTechProgress(35);
-                logEntry = 'EVENT: Studied conduit surge (+35 TECH PROGRESS).';
+                const resMsg = addTechProgress(35);
+                logEntry = `EVENT: Studied conduit surge (${resMsg}).`;
             }
             break;
         case 'VIGIL':
             if (choiceId === 'A') {
                 heroXp += 40;
-                logEntry = 'EVENT: Commander rallied the watch (+40 XP).';
+                let leveledUp = false;
+                while (heroXp >= heroLevel * HERO_XP_PER_LEVEL_MULTIPLIER) {
+                    heroXp -= heroLevel * HERO_XP_PER_LEVEL_MULTIPLIER;
+                    heroLevel += 1;
+                    heroMight += HERO_MIGHT_PER_LEVEL;
+                    leveledUp = true;
+                }
+                logEntry = leveledUp
+                    ? `EVENT: Commander rallied the watch (+40 XP · LEVEL ${heroLevel}!).`
+                    : 'EVENT: Commander rallied the watch (+40 XP).';
             } else {
                 wallHealth = Math.min(maxWallHealth, wallHealth + 20);
                 wood += 15;
@@ -262,8 +290,8 @@ export function applyCycleEventChoice(
             break;
         case 'BLUEPRINT':
             if (choiceId === 'A') {
-                addTechProgress(45);
-                logEntry = 'EVENT: Decoded solar blueprints (+45 TECH PROGRESS).';
+                const resMsg = addTechProgress(45);
+                logEntry = `EVENT: Decoded solar blueprints (${resMsg}).`;
             } else {
                 shards += 35;
                 maxWallHealth += 10;
@@ -281,7 +309,9 @@ export function applyCycleEventChoice(
         wallHealth,
         maxWallHealth,
         demonStrength,
-        hero: { ...state.hero, xp: heroXp },
+        hero: { ...state.hero, level: heroLevel, might: heroMight, xp: heroXp },
+        activeResearchId,
+        techs,
         researchProgress,
         eventLog: [logEntry, ...state.eventLog].slice(0, MAX_EVENT_LOG_LENGTH),
     };

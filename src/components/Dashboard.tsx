@@ -79,7 +79,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
     const hasArcaneStudies = state.techs.ARCANE_STUDIES.unlocked;
     const effectiveBanishCost = hasArcaneStudies ? Math.round(BANISH_COST * 0.8) : BANISH_COST;
-    const banishEstimate = Math.max(5, Math.round(state.demonStrength * 0.12));
+    const rawBanishEstimate = Math.max(5, Math.round(state.demonStrength * 0.12));
+    const banishEstimate = Math.min(Math.ceil(state.demonStrength), rawBanishEstimate);
 
     const era = getBastionEra(state);
     const projectedGrowth = calculateGrowth(state);
@@ -102,28 +103,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return (
         <div className="flex flex-col flex-1 bg-[#07070c] min-h-0 font-mono">
             {/* Compact Top Resource Header with vertical dividers */}
-            <header className="flex justify-between items-center bg-[#141422] border-b-2 border-[#3a3d56] shrink-0 h-9 px-2 text-[0.66rem]">
-                <div className="flex items-center gap-2 min-w-0">
+            <header className="flex justify-between items-center gap-1 bg-[#141422] border-b-2 border-[#3a3d56] shrink-0 h-9 px-2 text-[0.62rem] sm:text-[0.66rem]">
+                <div className="flex items-center gap-1 sm:gap-2 min-w-0 overflow-hidden">
                     <span className="font-bold text-[#ffd94a] tracking-wider whitespace-nowrap">
                         SOL {state.turn}
                     </span>
-                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
-                    <span className="text-[#33d6a6] font-bold flex items-center gap-1 tabular-nums" title="Food">
+                    <span className="hidden sm:inline-block w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#33d6a6] font-bold flex items-center gap-0.5 sm:gap-1 tabular-nums whitespace-nowrap" title="Food">
                         <PixelIcon name="wheat" size={16} color="#33d6a6" />
                         {Math.floor(state.resources.food)}
                     </span>
-                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
-                    <span className="text-[#f48c25] font-bold flex items-center gap-1 tabular-nums" title="Timber">
+                    <span className="hidden sm:inline-block w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#f48c25] font-bold flex items-center gap-0.5 sm:gap-1 tabular-nums whitespace-nowrap" title="Timber">
                         <PixelIcon name="wood" size={16} color="#f48c25" />
                         {Math.floor(state.resources.wood)}
                     </span>
-                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
-                    <span className="text-[#cc33aa] font-bold flex items-center gap-1 tabular-nums" title="Shards">
+                    <span className="hidden sm:inline-block w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#cc33aa] font-bold flex items-center gap-0.5 sm:gap-1 tabular-nums whitespace-nowrap" title="Shards">
                         <PixelIcon name="shard" size={16} color="#cc33aa" />
                         {Math.floor(state.resources.shards)}
                     </span>
-                    <span className="w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
-                    <span className="text-[#e8eef5] font-bold flex items-center gap-1 tabular-nums" title="Population">
+                    <span className="hidden sm:inline-block w-[2px] h-4 bg-[#3a3d56] shrink-0" aria-hidden="true" />
+                    <span className="text-[#e8eef5] font-bold flex items-center gap-0.5 sm:gap-1 tabular-nums whitespace-nowrap" title="Population">
                         <PixelIcon name="pop" size={16} color="#e8eef5" />
                         {Math.floor(state.population.total)}
                     </span>
@@ -133,7 +134,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     type="button"
                     onClick={onMenu}
                     aria-label="Return to main menu"
-                    className="bg-[#232338] px-1.5 py-0.5 border border-[#5a607a] cursor-pointer hover:bg-[#33d6a6] hover:text-[#07070c]"
+                    className="bg-[#232338] px-1.5 py-0.5 border border-[#5a607a] cursor-pointer hover:bg-[#33d6a6] hover:text-[#07070c] shrink-0"
                 >
                     <PixelIcon name="exit" size={15} color="#e8eef5" />
                 </button>

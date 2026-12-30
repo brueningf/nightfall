@@ -208,9 +208,14 @@ export function purchaseUpgrade(state: GameState, techId: TechId): GameState {
     return startResearch(state, techId);
 }
 
+export function getEffectiveBanishCost(state: Pick<GameState, 'techs'>): number {
+    return state.techs.ARCANE_STUDIES.unlocked ? Math.round(BANISH_COST * 0.8) : BANISH_COST;
+}
+
 export function banishDemons(currentState: GameState): GameState {
     if (currentState.gameOver) return currentState;
-    if (currentState.resources.shards < BANISH_COST) return currentState;
+    const cost = getEffectiveBanishCost(currentState);
+    if (currentState.resources.shards < cost) return currentState;
 
     const rawReduction = Math.max(
         BANISH_THREAT_REDUCTION,
@@ -225,7 +230,7 @@ export function banishDemons(currentState: GameState): GameState {
         ...currentState,
         resources: {
             ...currentState.resources,
-            shards: currentState.resources.shards - BANISH_COST,
+            shards: currentState.resources.shards - cost,
         },
         demonStrength: Math.max(0, currentState.demonStrength - actualReduction),
         eventLog: appendLog(currentState.eventLog, [
@@ -294,6 +299,9 @@ export function processTurn(
     const researchProgress: Record<TechId, number> = { ...currentState.researchProgress };
     const techs = { ...currentState.techs };
 
+    let maxWallHealth = currentState.maxWallHealth;
+    let wallHealth = currentState.wallHealth;
+
     if (activeResearchId !== null) {
         const currentTech = techs[activeResearchId];
         if (!currentTech.unlocked && (!currentTech.prerequisite || techs[currentTech.prerequisite].unlocked)) {
@@ -305,6 +313,15 @@ export function processTurn(
                 const completedName = currentTech.name;
                 const completedId = activeResearchId;
                 activeResearchId = null;
+
+                // Mirror Rust maxWallHealth bonus when Masonry (+25%) or ObsidianWalls (+50%) unlocks,
+                // applied relative to current maxWallHealth so BLUEPRINT bonuses are preserved.
+                if (completedId === 'MASONRY' || completedId === 'OBSIDIAN_WALLS') {
+                    const prevMax = maxWallHealth;
+                    const mult = completedId === 'MASONRY' ? 1.25 : 1.5;
+                    maxWallHealth = Math.round(prevMax * mult);
+                    wallHealth = Math.min(maxWallHealth, wallHealth + (maxWallHealth - prevMax));
+                }
 
                 log.push(`RESEARCH COMPLETE: ${completedName}!`);
                 newNotifications.push({
@@ -320,7 +337,7 @@ export function processTurn(
         }
     }
 
-    let wallHealth = Math.min(currentState.maxWallHealth, currentState.wallHealth + production.wallRepair);
+    wallHealth = Math.min(maxWallHealth, wallHealth + production.wallRepair);
 
     // 2. Consumption Phase
     const foodConsumed = population.total * FOOD_CONSUMPTION_PER_PERSON;
@@ -520,6 +537,7 @@ export function processTurn(
         techs,
         hero,
         wallHealth,
+        maxWallHealth,
         demonStrength,
         scoutReport,
         eventLog: appendLog(currentState.eventLog, log),

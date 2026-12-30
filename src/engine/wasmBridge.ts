@@ -306,6 +306,7 @@ function readStateFromWasm(
     addedLog: readonly string[] = [],
     addedNotifications: readonly GameNotification[] = [],
     scoutReportOverride?: string,
+    preserveGates = false,
 ): GameState {
     const stanceIdx = exports.nf_get_stance();
     const stance = NUM_TO_STANCE[stanceIdx] ?? base.stance;
@@ -367,19 +368,21 @@ function readStateFromWasm(
                     ? exports.nf_get_hero_cooldown() >>> 0
                     : base.hero.cooldown,
         },
-        hellGates: base.hellGates.map((gate, i) => {
-            if (
-                typeof exports.nf_get_gate_activity !== 'function' ||
-                typeof exports.nf_get_gate_status !== 'function'
-            ) {
-                return gate;
-            }
-            const statusIdx = exports.nf_get_gate_status(i);
-            const status = NUM_TO_GATE_STATUS[statusIdx] ?? gate.status;
-            const activity = exports.nf_get_gate_activity(i) >>> 0;
-            if (status === gate.status && activity === gate.activity) return gate;
-            return { ...gate, activity, status };
-        }),
+        hellGates: preserveGates
+            ? base.hellGates
+            : base.hellGates.map((gate, i) => {
+                  if (
+                      typeof exports.nf_get_gate_activity !== 'function' ||
+                      typeof exports.nf_get_gate_status !== 'function'
+                  ) {
+                      return gate;
+                  }
+                  const statusIdx = exports.nf_get_gate_status(i);
+                  const status = NUM_TO_GATE_STATUS[statusIdx] ?? gate.status;
+                  const activity = exports.nf_get_gate_activity(i) >>> 0;
+                  if (status === gate.status && activity === gate.activity) return gate;
+                  return { ...gate, activity, status };
+              }),
         finalStand: {
             active: exports.nf_get_final_stand_active() !== 0,
             turnsRemaining: exports.nf_get_final_stand_turns() >>> 0,
@@ -490,14 +493,14 @@ export function wasmSetAllocation(prev: GameState, policy: AllocationPolicy): Ga
         Math.floor(policy.miners),
         Math.floor(policy.soldiers),
     );
-    return readStateFromWasm(exports, prev);
+    return readStateFromWasm(exports, prev, [], [], undefined, true);
 }
 
 export function wasmSetStance(prev: GameState, stance: DefenseStance): GameState | null {
     const exports = wasmExports;
     if (!exports || !wasmSimSynced) return null;
     exports.nf_set_stance(STANCE_TO_NUM[stance]);
-    return readStateFromWasm(exports, prev);
+    return readStateFromWasm(exports, prev, [], [], undefined, true);
 }
 
 export function wasmStartResearch(prev: GameState, techId: TechId): GameState | null {
@@ -507,7 +510,7 @@ export function wasmStartResearch(prev: GameState, techId: TechId): GameState | 
     if (idx < 0) return null;
     const ok = exports.nf_start_research(idx);
     if (!ok) return prev;
-    return readStateFromWasm(exports, prev, [`Started research on ${prev.techs[techId].name}.`]);
+    return readStateFromWasm(exports, prev, [`Started research on ${prev.techs[techId].name}.`], [], undefined, true);
 }
 
 export function wasmBanish(prev: GameState): GameState | null {
@@ -515,7 +518,17 @@ export function wasmBanish(prev: GameState): GameState | null {
     if (!exports || !wasmSimSynced) return null;
     const ok = exports.nf_banish();
     if (!ok) return prev;
-    return readStateFromWasm(exports, prev, ['Banished the darkness using Shards! Threat reduced.']);
+    const nextThreat = fromMilli(exports.nf_get_demon_strength_milli());
+    const delta = Math.max(0, prev.demonStrength - nextThreat);
+    const formatted = Number.isInteger(delta) ? delta.toFixed(0) : delta.toFixed(1);
+    return readStateFromWasm(
+        exports,
+        prev,
+        [`Banished the darkness using Shards! Threat reduced by ${formatted}.`],
+        [],
+        undefined,
+        true,
+    );
 }
 
 export function wasmIgnite(prev: GameState): GameState | null {
@@ -524,11 +537,18 @@ export function wasmIgnite(prev: GameState): GameState | null {
     const ok = exports.nf_ignite();
     if (!ok) return prev;
     const turns = exports.nf_get_final_stand_turns();
-    return readStateFromWasm(exports, prev, [
-        'THE IGNITION PROTOCOL INITIATED!',
-        'The Incendium Core is charging. The Void screams in anger.',
-        `SURVIVE FOR ${turns} CYCLES.`,
-    ]);
+    return readStateFromWasm(
+        exports,
+        prev,
+        [
+            'THE IGNITION PROTOCOL INITIATED!',
+            'The Incendium Core is charging. The Void screams in anger.',
+            `SURVIVE FOR ${turns} CYCLES.`,
+        ],
+        [],
+        undefined,
+        true,
+    );
 }
 
 export function wasmProcessTurn(prev: GameState): GameState | null {

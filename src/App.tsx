@@ -10,7 +10,7 @@ import { ScoresScreen } from './components/ScoresScreen';
 import { CycleEventModal } from './components/CycleEventModal';
 import { createInitialState } from './engine/constants';
 import type { AllocationPolicy, DefenseStance, Difficulty, GameState, TechId } from './engine/types';
-import { processTurn, startResearch, banishDemons, igniteCore, normalizeAllocation } from './engine/engine';
+import { processTurn, startResearch, banishDemons, igniteCore, normalizeAllocation, calculatePopulationBreakdown } from './engine/engine';
 import { audioController } from './engine/audio';
 import { saveGame, loadGame, clearSave } from './engine/persistence';
 import {
@@ -45,6 +45,8 @@ function App() {
     const [pendingEvent, setPendingEvent] = useState<CycleEvent | null>(null);
 
     const timeoutsRef = useRef<number[]>([]);
+    const gameStateRef = useRef<GameState>(gameState);
+    gameStateRef.current = gameState;
 
     const clearPendingTimeouts = useCallback(() => {
         for (const id of timeoutsRef.current) {
@@ -113,87 +115,87 @@ function App() {
     }, []);
 
     const handleBanish = useCallback(() => {
-        setGameState(prev => {
-            const next = (isWasmSimSynced() ? wasmBanish(prev) : null)
-                ?? banishDemons(prev);
-            if (next !== prev) saveGame(next);
-            return next;
-        });
+        const prev = gameStateRef.current;
+        const next = (isWasmSimSynced() ? wasmBanish(prev) : null)
+            ?? banishDemons(prev);
+        if (next === prev) return;
+        gameStateRef.current = next;
+        setGameState(next);
+        saveGame(next);
         audioController.playResearch();
     }, []);
 
     const handleReinforce = useCallback(() => {
-        setGameState(prev => {
-            const next = reinforceWallsWithWood(prev);
-            if (next !== prev) {
-                syncStateToWasm(next);
-                saveGame(next);
-                audioController.playBuild();
-            }
-            return next;
-        });
+        const prev = gameStateRef.current;
+        const next = reinforceWallsWithWood(prev);
+        if (next === prev) return;
+        gameStateRef.current = next;
+        setGameState(next);
+        syncStateToWasm(next);
+        saveGame(next);
+        audioController.playBuild();
     }, []);
 
     const handleIgnite = useCallback(() => {
-        setGameState(prev => {
-            const next = (isWasmSimSynced() ? wasmIgnite(prev) : null)
-                ?? igniteCore(prev);
-            if (next !== prev) {
-                checkAndUnlockLoreForState(next);
-                saveGame(next);
-            }
-            return next;
-        });
+        const prev = gameStateRef.current;
+        const next = (isWasmSimSynced() ? wasmIgnite(prev) : null)
+            ?? igniteCore(prev);
+        if (next === prev) return;
+        gameStateRef.current = next;
+        setGameState(next);
+        checkAndUnlockLoreForState(next);
+        saveGame(next);
         audioController.playStart();
-        setScreen('GAME');
     }, []);
 
     const handleTurn = useCallback(() => {
+        const prev = gameStateRef.current;
+        if (prev.gameOver) return;
         audioController.playTurnEnd();
-        setGameState(prev => {
-            const baseNext = (isWasmSimSynced() ? wasmProcessTurn(prev) : null)
-                ?? processTurn(prev, undefined, prev.stance);
 
-            // Miners also salvage Timber each turn to keep wood active as a fortification resource.
-            const timberGain = prev.population.miners;
-            const next: GameState =
-                timberGain > 0
-                    ? {
-                          ...baseNext,
-                          resources: {
-                              ...baseNext.resources,
-                              wood: baseNext.resources.wood + timberGain,
-                          },
-                      }
-                    : baseNext;
-            if (timberGain > 0) {
-                syncStateToWasm(next);
-            }
+        const baseNext = (isWasmSimSynced() ? wasmProcessTurn(prev) : null)
+            ?? processTurn(prev, undefined, prev.stance);
 
-            checkAndUnlockLoreForState(next);
+        // Miners also salvage Timber each turn to keep wood active as a fortification resource.
+        const timberGain = prev.population.miners;
+        const next: GameState =
+            timberGain > 0
+                ? {
+                      ...baseNext,
+                      resources: {
+                          ...baseNext.resources,
+                          wood: baseNext.resources.wood + timberGain,
+                      },
+                  }
+                : baseNext;
+        if (timberGain > 0) {
+            syncStateToWasm(next);
+        }
 
-            if (next.victory) {
-                audioController.playStart();
-                recordRunScore(next);
-                clearSave();
-                setPendingEvent(null);
-                scheduleTimeout(() => setScreen('VICTORY'), 2000);
-            } else if (next.gameOver) {
-                audioController.playDefeat();
-                recordRunScore(next);
-                clearSave();
-                setPendingEvent(null);
-                scheduleTimeout(() => setScreen('GAMEOVER'), 2000);
-            } else {
-                saveGame(next);
-                if (!next.finalStand.active) {
-                    const evt = getEventForTurn(next.turn);
-                    if (evt) {
-                        setPendingEvent(evt);
-                    }
+        gameStateRef.current = next;
+        setGameState(next);
+        checkAndUnlockLoreForState(next);
+
+        if (next.victory) {
+            audioController.playStart();
+            recordRunScore(next);
+            clearSave();
+            setPendingEvent(null);
+            scheduleTimeout(() => setScreen('VICTORY'), 2000);
+        } else if (next.gameOver) {
+            audioController.playDefeat();
+            recordRunScore(next);
+            clearSave();
+            setPendingEvent(null);
+            scheduleTimeout(() => setScreen('GAMEOVER'), 2000);
+        } else {
+            saveGame(next);
+            if (!next.finalStand.active) {
+                const evt = getEventForTurn(next.turn);
+                if (evt) {
+                    setPendingEvent(evt);
                 }
             }
-
             if (next.wallHealth < prev.wallHealth) {
                 scheduleTimeout(() => {
                     audioController.playAttack();
@@ -201,8 +203,7 @@ function App() {
                     scheduleTimeout(() => setIsShaking(false), 500);
                 }, 500);
             }
-            return next;
-        });
+        }
     }, [scheduleTimeout]);
 
     const handleEventChoice = useCallback((choiceId: 'A' | 'B') => {
@@ -210,31 +211,35 @@ function App() {
         const evt = pendingEvent;
         setPendingEvent(null);
         audioController.playClick();
-        setGameState(prev => {
-            const next = applyCycleEventChoice(prev, evt, choiceId);
-            syncStateToWasm(next);
-            saveGame(next);
-            return next;
-        });
+        const prev = gameStateRef.current;
+        const next = applyCycleEventChoice(prev, evt, choiceId);
+        gameStateRef.current = next;
+        setGameState(next);
+        syncStateToWasm(next);
+        saveGame(next);
     }, [pendingEvent]);
 
     const handleAllocate = useCallback((newPolicy: AllocationPolicy) => {
         const normalized = normalizeAllocation(newPolicy);
-        setGameState(prev => {
-            const wasmNext = isWasmSimSynced() ? wasmSetAllocation(prev, normalized) : null;
-            const next = wasmNext ?? { ...prev, allocation: normalized };
-            saveGame(next);
-            return next;
-        });
+        const prev = gameStateRef.current;
+        const wasmNext = isWasmSimSynced() ? wasmSetAllocation(prev, normalized) : null;
+        const next = wasmNext ?? {
+            ...prev,
+            allocation: normalized,
+            population: calculatePopulationBreakdown(prev.population.total, normalized),
+        };
+        gameStateRef.current = next;
+        setGameState(next);
+        saveGame(next);
     }, []);
 
     const handleStance = useCallback((stance: DefenseStance) => {
-        setGameState(prev => {
-            const wasmNext = isWasmSimSynced() ? wasmSetStance(prev, stance) : null;
-            const next = wasmNext ?? { ...prev, stance };
-            saveGame(next);
-            return next;
-        });
+        const prev = gameStateRef.current;
+        const wasmNext = isWasmSimSynced() ? wasmSetStance(prev, stance) : null;
+        const next = wasmNext ?? { ...prev, stance };
+        gameStateRef.current = next;
+        setGameState(next);
+        saveGame(next);
     }, []);
 
     const handleReturnToMenu = useCallback(() => {
@@ -317,6 +322,7 @@ function App() {
                     <CycleEventModal
                         event={pendingEvent}
                         turn={gameState.turn}
+                        wood={gameState.resources.wood}
                         onChoose={handleEventChoice}
                     />
                 )}

@@ -27,10 +27,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
     };
 
     const handlePreviewMusic = (track: MusicTrack) => {
-        if (!music) {
-            setMusic(true);
-            audioController.setMusicEnabled(true);
-        }
+        setMusic(true);
         audioController.previewTrack(pack, track);
     };
 

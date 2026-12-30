@@ -175,7 +175,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                     percentage={allocation.farmers}
                     onAdjust={handleChange}
                     isProcessing={isProcessing}
-                    canIncrease={totalAllocated < 100}
+                    canIncrease={totalAllocated + 5 <= 100}
                     stat={farmerStat}
                     statColor={foodWarning ? 'text-[#e03c28]' : 'text-[#33d6a6]'}
                     accentBorder={foodWarning ? 'border-[#e03c28]' : 'border-[#1e6b4f]'}
@@ -192,7 +192,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                     percentage={allocation.miners}
                     onAdjust={handleChange}
                     isProcessing={isProcessing}
-                    canIncrease={totalAllocated < 100}
+                    canIncrease={totalAllocated + 5 <= 100}
                     stat={minerStat}
                     statColor="text-[#cc33aa]"
                     accentBorder="border-[#7a1c4b]"
@@ -209,7 +209,7 @@ export const Allocation: React.FC<AllocationProps> = ({ state, allocation, onAll
                     percentage={allocation.soldiers}
                     onAdjust={handleChange}
                     isProcessing={isProcessing}
-                    canIncrease={totalAllocated < 100}
+                    canIncrease={totalAllocated + 5 <= 100}
                     stat={soldierStat}
                     statColor="text-[#e03c28]"
                     accentBorder="border-[#7a131c]"

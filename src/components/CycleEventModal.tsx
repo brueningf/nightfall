@@ -4,10 +4,11 @@ import type { CycleEvent } from '../engine/progression';
 interface CycleEventModalProps {
     event: CycleEvent;
     turn: number;
+    wood?: number;
     onChoose: (choiceId: 'A' | 'B') => void;
 }
 
-export const CycleEventModal: React.FC<CycleEventModalProps> = ({ event, turn, onChoose }) => {
+export const CycleEventModal: React.FC<CycleEventModalProps> = ({ event, turn, wood = 0, onChoose }) => {
     return (
         <div
             className="absolute inset-0 z-50 bg-[#07070c]/90 flex items-center justify-center p-4 font-mono"
@@ -49,7 +50,9 @@ export const CycleEventModal: React.FC<CycleEventModalProps> = ({ event, turn, o
                                 [{choice.id}] {choice.label}
                             </span>
                             <span className="text-[10px] font-bold uppercase opacity-90">
-                                {choice.effectText}
+                                {event.id === 'CONDUITS' && choice.id === 'A' && wood < 20
+                                    ? 'INSUFFICIENT TIMBER (20 REQ) · PENALTY: -10 FOOD'
+                                    : choice.effectText}
                             </span>
                         </button>
                     ))}
